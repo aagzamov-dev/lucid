@@ -1,0 +1,40 @@
+# CachyOS desktop settings
+
+This profile is for the two displays on this machine. The regular Lucid installer still installs the shell and its dependencies. [Desktop preferences](desktop-prefs.json) holds the machine-specific settings, and [Shortcuts](SHORTCUTS.md) lists the active desktop bindings.
+
+| Display | Position | Mode | Scale | Workspaces |
+| --- | --- | --- | --- | --- |
+| DP-4, main | Right, 2133×0 | 2560×1440 at 180 Hz | 120% | 1–10 |
+| HDMI-A-2 | Left, 0×0 | 2560×1440 at 144 Hz | 120% | 11–20 |
+
+The top bar appears on both screens in notch style at 26 px. The launcher and dock use DP-4. Tiled windows have no gap above them and keep 20 px at the sides and bottom. The specific display selectors and scale overrides live in the preference file.
+
+## Edit in the checkout first
+
+1. Edit `support/hypr/keybinds.json` for bindings, `support/hypr/modules/` for compositor behavior, or the relevant QML file for the shell. Review with `git diff`.
+2. Copy a changed compositor module to `~/.config/hypr/modules/` or a changed QML file to the matching relative path under `~/.config/quickshell/`. For keybinds, merge the intended entries into `~/.config/lucid/keybinds.json` to keep any other live modifications.
+3. Run `hyprctl reload` and `hyprctl configerrors` after compositor or shortcut changes. Quickshell reloads its watched QML and preferences.
+4. Use the fork checkout for updates. The shell’s built-in updater points to the upstream repository.
+
+For a clean install, use the fork installer. For an existing install, this merges only the profile values into the existing Lucid preferences. Run from the repository root with Lucid Settings closed.
+
+```bash
+(
+  set -e
+  prefs="$HOME/.config/quickshell/lucidprefs/prefs.json"
+  cp -p -- "$prefs" "$prefs.before-local-config-$(date +%Y%m%d-%H%M%S)"
+  temporary=$(mktemp "${prefs}.XXXXXX")
+  trap 'rm -f -- "$temporary"' EXIT
+  jq --slurpfile profile local-config/desktop-prefs.json '
+    . + ($profile[0] | .monitorSetups |= tojson | .monitorWorkspaces |= tojson)
+  ' "$prefs" > "$temporary"
+  chmod --reference="$prefs" "$temporary"
+  mv -- "$temporary" "$prefs"
+)
+```
+
+## Move or hide windows
+
+- Hold **Super** and drag with the left mouse button to move or rearrange a window. Toggle floating with **Super + V** first when you want to place it freely.
+- Hold **Super** and drag with the right mouse button to resize. Use **Super + Shift + 1–0** to move a window to another workspace on its display.
+- **Super + Alt + S** stashes the focused window in Lucid’s scratchpad. **Ctrl + Super + S** opens the scratchpad to reach the hidden window. This provides a way to hide a window in the current Hyprland layout.

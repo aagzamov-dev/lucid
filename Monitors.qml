@@ -958,7 +958,7 @@ Singleton {
     // display, stored by key like the rest, so it follows the monitor between ports.
     // a split is kept for each set of displays, so the one made for the laptop
     // and one monitor comes back with that monitor, whatever another got meanwhile
-    readonly property int workspaceCount: 10
+    readonly property int workspaceCount: 20
     readonly property var workspacePrefs: {
         let p = {};
         try {
@@ -1123,7 +1123,7 @@ Singleton {
             else
                 fields.push("position = " + root.luaStr(s.x !== undefined && s.y !== undefined ? s.x + "x" + s.y : "auto"));
             // the scale it will really get, so hyprland has nothing to correct
-            fields.push("scale = " + root.luaStr(s.scale !== undefined ? String(root.fitScale(root.currentRes(key), s.scale)) : "1"));
+            fields.push("scale = " + root.luaStr(s.scale !== undefined ? String(s.exactScale === true ? s.scale : root.fitScale(root.currentRes(key), s.scale)) : "1"));
             fields.push("transform = " + (s.transform !== undefined ? s.transform : 0));
             fields.push("vrr = " + (s.vrr !== undefined ? s.vrr : 0));
             out += "        { " + fields.join(", ") + " },\n";

@@ -1,0 +1,80 @@
+{
+  "monitorSetups": {
+    "desc:Xiaomi Corporation Mi Monitor 0x00000010": {
+      "mode": "2560x1440@144",
+      "x": 0,
+      "y": 0,
+      "scale": 1.2,
+      "exactScale": true
+    },
+    "desc:Xiaomi Corporation Mi Monitor": {
+      "mode": "2560x1440@180",
+      "x": 2133,
+      "y": 0,
+      "scale": 1.2,
+      "exactScale": true
+    }
+  },
+  "monitorShellScreen": "desc:Xiaomi Corporation Mi Monitor",
+  "monitorDockScreen": "desc:Xiaomi Corporation Mi Monitor",
+  "monitorBarScreen": "*",
+  "monitorWorkspaces": {
+    "mode": "split",
+    "assign": {
+      "1": "desc:Xiaomi Corporation Mi Monitor",
+      "2": "desc:Xiaomi Corporation Mi Monitor",
+      "3": "desc:Xiaomi Corporation Mi Monitor",
+      "4": "desc:Xiaomi Corporation Mi Monitor",
+      "5": "desc:Xiaomi Corporation Mi Monitor",
+      "6": "desc:Xiaomi Corporation Mi Monitor",
+      "7": "desc:Xiaomi Corporation Mi Monitor",
+      "8": "desc:Xiaomi Corporation Mi Monitor",
+      "9": "desc:Xiaomi Corporation Mi Monitor",
+      "10": "desc:Xiaomi Corporation Mi Monitor",
+      "11": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "12": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "13": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "14": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "15": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "16": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "17": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "18": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "19": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+      "20": "desc:Xiaomi Corporation Mi Monitor 0x00000010"
+    },
+    "plans": {
+      "desc:Xiaomi Corporation Mi Monitor\ndesc:Xiaomi Corporation Mi Monitor 0x00000010": {
+        "1": "desc:Xiaomi Corporation Mi Monitor",
+        "2": "desc:Xiaomi Corporation Mi Monitor",
+        "3": "desc:Xiaomi Corporation Mi Monitor",
+        "4": "desc:Xiaomi Corporation Mi Monitor",
+        "5": "desc:Xiaomi Corporation Mi Monitor",
+        "6": "desc:Xiaomi Corporation Mi Monitor",
+        "7": "desc:Xiaomi Corporation Mi Monitor",
+        "8": "desc:Xiaomi Corporation Mi Monitor",
+        "9": "desc:Xiaomi Corporation Mi Monitor",
+        "10": "desc:Xiaomi Corporation Mi Monitor",
+        "11": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "12": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "13": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "14": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "15": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "16": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "17": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "18": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "19": "desc:Xiaomi Corporation Mi Monitor 0x00000010",
+        "20": "desc:Xiaomi Corporation Mi Monitor 0x00000010"
+      }
+    }
+  },
+  "workspacesByDisplay": true,
+  "barStyle": "notch",
+  "barPosition": "top",
+  "barHeight": 26,
+  "barContentScale": 0.9,
+  "barTopMargin": 17,
+  "barSideMargin": 24,
+  "barSpacing": 8,
+  "barZoneGap": 26,
+  "barFullCorner": 40
+}

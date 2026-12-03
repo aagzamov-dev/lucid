@@ -8,6 +8,9 @@
 -- workspaces it ties to a display, which reload. Without that file nothing below
 -- the defaults runs.
 
+-- Preserve the previous desktop’s fractional monitor scale.
+hl.config({ debug = { disable_scale_checks = true } })
+
 local M = {}
 
 M.data = os.getenv("HOME") .. "/.config/hypr/lucid-monitors.lua"
@@ -177,7 +180,7 @@ function M.gather()
                 local n = tonumber(ws)
                 if n and (k == key[mon.name] or k == mon.name) and (not first or n < first) then first = n end
             end
-            if first then pcall(function() mon:set_workspace({ workspace = first }) end) end
+            if first then pcall(function() mon:set_workspace(first) end) end
         end
     end
 end

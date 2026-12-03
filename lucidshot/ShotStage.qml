@@ -1008,6 +1008,13 @@ Item {
                 stage.spaceHeld = true;
 
             return ;
+        case Qt.Key_A:
+            if ((stage.phase === "select" || stage.phase === "adjust") && stage.mode !== "colour"
+                    && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                stage.setTarget("region");
+                return ;
+            }
+            break;
         case Qt.Key_Tab:
             if (stage.phase === "select" && stage.mode !== "colour") {
                 stage.setTarget(stage.target === "region" ? "window" : "region");

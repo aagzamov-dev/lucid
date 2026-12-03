@@ -36,7 +36,7 @@ local active_border, inactive_border = borders()
 hl.config({
   general = {
     gaps_in = 2,
-    gaps_out = 20,
+    gaps_out = { top = 0, right = 20, bottom = 20, left = 20 },
     border_size = 2,
     col = {
       active_border   = active_border,
