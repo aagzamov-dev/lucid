@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import qs
 
 // the launcher on a full bottom bar. the dock lends its face to this panel, which
@@ -16,6 +15,7 @@ BarPill {
     readonly property bool coversBar: false
 
     opensOnHover: false
+    quickPanelMotion: true
     compactInteractive: false
     compactHovered: false
     shown: !!root.dockMod
@@ -44,7 +44,7 @@ BarPill {
     Timer {
         id: faceHome
 
-        interval: Theme.barDurEnter + Theme.barMs(120)
+        interval: root.closeDuration
         onTriggered: {
             if (root.dockMod)
                 root.dockMod.returnFace(root);
@@ -60,7 +60,18 @@ BarPill {
             width: root.dockMod ? root.dockMod.menuWidth - root.dockMod.panelPadding : 0
             height: root.dockMod ? root.dockMod.menuHeight - root.dockMod.panelPadding : 0
             x: Math.round((parent.width - width) / 2)
-            y: Math.round((parent.height - root.compactHeight - height) / 2) + (Prefs.barBottom ? 0 : root.compactHeight)
+            y: Math.round((root.panelHeight - root.compactHeight - height) / 2) + (Prefs.barBottom ? parent.height - root.panelHeight : root.compactHeight)
+
+            transform: Translate {
+                y: root.expanded ? 0 : Theme.dp(6)
+
+                Behavior on y {
+                    NumberAnimation {
+                        duration: root.panelMotionDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
         }
     ]
 }

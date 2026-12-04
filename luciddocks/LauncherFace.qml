@@ -49,7 +49,7 @@ Item {
         "theme": I18n.tr("Search themes"),
         "wallpaper": I18n.tr("Search wallpapers"),
         "live": I18n.tr("Search live wallpapers")
-    })[face.displayMode] || I18n.tr("Search apps and settings")
+    })[face.mode] || I18n.tr("Search apps and settings")
     readonly property string modeIcon: ({
         "commands": "keyboard_command_key",
         "clipboard": "content_paste",
@@ -59,13 +59,13 @@ Item {
         "web": "travel_explore",
         "run": "terminal_2",
         "emoji": "mood"
-    })[face.displayMode] || "search"
+    })[face.mode] || "search"
     // the head's trailing readout: what the panel is holding right now
     readonly property string countLabel: {
         if (face.pickerMode || face.resultCount === 0)
             return "";
 
-        if (face.displayMode === "apps" && face.highlightQuery === "")
+        if (face.mode === "apps" && face.highlightQuery === "")
             return face.resultCount + (face.resultCount === 1 ? I18n.tr(" app") : I18n.tr(" apps"));
 
         return face.resultCount + (face.resultCount === 1 ? I18n.tr(" result") : I18n.tr(" results"));
@@ -110,11 +110,10 @@ Item {
     readonly property real stableContentHeight: Math.max(0, face.targetHeight - face.chromeHeight)
     // what the empty state needs, so the dock never sizes the panel under it
     readonly property real emptyHeight: resultList.emptyExtent
-    property string displayMode: "apps"
     // the Pictures / Live switch beside the picker, as wide as the dock makes room for
     property int kindRailWidth: 0
     // pictures and videos share the picker, a tab each
-    readonly property bool pickerMode: face.displayMode === "wallpaper" || face.displayMode === "live"
+    readonly property bool pickerMode: face.mode === "wallpaper" || face.mode === "live"
     readonly property bool listVisible: !face.pickerMode
     // clipboard: the first Ctrl+Shift+Del arms clearing everything, a second within 3 s does it
     property bool clearArmed: false
@@ -122,13 +121,9 @@ Item {
     property int resultsRevision: 0
     readonly property string clipEntryId: {
         face.resultsRevision;
-        const r = face.displayMode === "clipboard" ? resultList.rowAt(resultList.currentIndex) : null;
+        const r = face.mode === "clipboard" ? resultList.rowAt(resultList.currentIndex) : null;
         return r && r.selectable && r.kind === "clip" ? r.payload : "";
     }
-    property bool justOpened: false
-    // a new mode is on its way in: the old one's rows stay on show until they
-    // have faded out, and the dock rebuilds for the new one on swapped()
-    property bool holding: false
     // the power buttons at the end of the search field, while nothing is typed
     property bool showPowerChips: false
     property var powerButtons: []
@@ -148,8 +143,6 @@ Item {
     signal deleteRequested(int index)
     signal hideRequested(int index)
     signal clearRequested()
-    // the old mode is out of sight: the dock fills in the new one's rows now
-    signal swapped()
 
     Component.onCompleted: face.pickerStyle = Prefs.wallpaperPickerStyle
 
@@ -185,51 +178,12 @@ Item {
         }
     }
 
-    function syncDisplayMode() {
-        face.displayMode = face.mode;
-        face.clearArmed = false;
-        face.resetSelection();
-    }
-
-    // whether the rows for `next` wait for the fade. the dock asks as the query
-    // changes and so does onModeChanged, in whichever order they run; the first
-    // starts the fade, and a second asking while it fades out changes nothing
-    function holdFor(next) {
-        if (face.holding)
-            return true;
-
-        if (next === face.displayMode || !face.visible || face.justOpened)
-            return false;
-
-        face.holding = true;
-        modeSettle.stop();
-        modeIn.stop();
-        modeFade.restart();
-        return true;
-    }
-
-    // the swap itself, out of sight: the rows trade at once and the pill lands
-    function swapNow() {
-        face.holding = false;
-        resultList.swapping = true;
-        face.syncDisplayMode();
-        face.swapped();
-    }
-
-    function requestModeTransition() {
-        if (!face.holdFor(face.mode))
-            face.syncDisplayMode();
-
-    }
-
     // Tab walks the mode set, so every mode is one key away from the keyboard too.
     // the entries that leave the launcher for a panel of their own are skipped
     function cycleMode(delta) {
         var stops = face.modes.filter((m) => {
             return m.leaves !== true;
         });
-        // the mode asked for, not the one on show: a second Tab inside the
-        // fade walks on rather than asking for the same mode again
         var from = face.mode === "live" ? "wallpaper" : face.mode;
         var at = -1;
         for (var i = 0; i < stops.length; i++) {
@@ -253,29 +207,11 @@ Item {
             resultList.activateCurrent();
     }
 
-    onModeChanged: face.requestModeTransition()
-    onVisibleChanged: {
-        if (!face.visible) {
-            // put away mid-fade: finish the swap, so the next open starts whole
-            if (modeFade.running || modeSettle.running || modeIn.running || face.holding) {
-                modeFade.stop();
-                modeSettle.stop();
-                modeIn.stop();
-                if (face.holding)
-                    face.swapNow();
-
-                resultList.swapping = false;
-                contentArea.opacity = 1;
-                contentArea.scale = 1;
-            }
-            return ;
-        }
-
-        face.justOpened = true;
-        face.syncDisplayMode();
+    onModeChanged: face.clearArmed = false
+    onVisibleChanged: if (face.visible) {
+        face.clearArmed = false;
+        face.resetSelection();
         searchInput.forceActiveFocus();
-        face.justOpened = false;
-        headBand.playEntrance();
     }
 
     Timer {
@@ -285,87 +221,14 @@ Item {
         onTriggered: face.clearArmed = false
     }
 
-    // m3 fade through: the old mode leaves on the accelerating curve, the new
-    // one grows back in rather than cross-fading over it. the old rows stay
-    // put while they leave (see holdFor); swapping them under the fade showed
-    // the new ones, took them away and brought them back
-    SequentialAnimation {
-        id: modeFade
-
-        NumberAnimation {
-            target: contentArea
-            property: "opacity"
-            to: 0
-            duration: Theme.ms(90)
-            easing.type: Easing.Bezier
-            easing.bezierCurve: Theme.easeEmphasizedAccel
-        }
-
-        ScriptAction {
-            script: {
-                contentArea.scale = 0.94;
-                face.swapNow();
-                modeSettle.restart();
-            }
-        }
-
-    }
-
-    // the new rows are built on the frame after the swap, and that frame runs
-    // long (60-80 ms for a full list). started with the swap, the way in had
-    // its first frame land halfway up; started a frame later, it starts at 0
-    FrameAnimation {
-        id: modeSettle
-
-        onTriggered: {
-            modeSettle.stop();
-            modeIn.restart();
-        }
-    }
-
-    // on the effects curve: the emphasized one put the rows at half strength
-    // in the first frame, which read as a pop rather than a fade
-    SequentialAnimation {
-        id: modeIn
-
-        ParallelAnimation {
-            NumberAnimation {
-                target: contentArea
-                property: "opacity"
-                to: 1
-                duration: Theme.ms(210)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.curveEffects
-            }
-
-            NumberAnimation {
-                target: contentArea
-                property: "scale"
-                to: 1
-                duration: Theme.ms(210)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.curveEffects
-            }
-
-        }
-
-        ScriptAction {
-            script: resultList.swapping = false
-        }
-
-    }
-
     LauncherHead {
-        id: headBand
-
         x: 0
         y: 0
         width: face.width
         height: face.headHeight
         visible: face.headOn
         modes: face.modes
-        // the Live tab is the wallpaper picker too. it follows the mode asked
-        // for, so it moves with the key or the tap while the rows fade through
+        // Live and Pictures share the Wallpaper button.
         current: face.mode === "live" ? "wallpaper" : face.mode
         countLabel: face.countLabel
         onChosen: (key) => {
@@ -397,14 +260,11 @@ Item {
     }
 
     Item {
-        id: contentArea
-
         // explicit y, not a conditional anchor: an anchor once set never lets go
         x: 0
         y: face.headBlock + (face.searchTop ? face.searchHeight + Prefs.launcherContentGap : 0)
         width: face.width
         height: face.stableContentHeight
-        transformOrigin: Item.Center
         clip: true
 
         LauncherList {
@@ -414,37 +274,37 @@ Item {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             // the clipboard shares the width with its preview
-            width: face.displayMode === "clipboard" ? Math.round(parent.width * 0.54) : parent.width
+            width: face.mode === "clipboard" ? Math.round(parent.width * 0.54) : parent.width
             visible: face.listVisible
             model: face.model
             query: face.highlightQuery
             stableHeight: face.stableContentHeight
             emptyLabel: {
-                if (face.displayMode === "commands")
+                if (face.mode === "commands")
                     return I18n.tr("No commands found");
 
-                if (face.displayMode === "theme")
+                if (face.mode === "theme")
                     return I18n.tr("No themes found");
 
-                if (face.displayMode === "emoji")
+                if (face.mode === "emoji")
                     return I18n.tr("No emoji match");
 
-                if (face.displayMode === "clipboard")
+                if (face.mode === "clipboard")
                     return Clip.available ? I18n.tr("Nothing copied yet") : I18n.tr("Clipboard history is off");
 
                 return I18n.tr("Nothing matches that");
             }
             emptyHint: {
-                if (face.displayMode === "clipboard")
+                if (face.mode === "clipboard")
                     return Clip.available ? I18n.tr("Anything you copy from here on shows up in this list.") : I18n.tr("Install cliphist and what you copy is kept for you.");
 
-                if (face.displayMode === "apps")
+                if (face.mode === "apps")
                     return I18n.tr("Try a shorter word, or start with one of these:");
 
                 return "";
             }
             // the prefixes, offered where an empty result is the moment they help
-            showPrefixes: face.displayMode === "apps"
+            showPrefixes: face.mode === "apps"
             onPrefixChosen: (p) => {
                 searchInput.text = p;
                 searchInput.forceActiveFocus();
@@ -466,7 +326,7 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            visible: face.displayMode === "clipboard"
+            visible: face.mode === "clipboard"
             entryId: face.clipEntryId
             clearArmed: face.clearArmed
         }
@@ -497,10 +357,7 @@ Item {
                     id: kind
 
                     required property var modelData
-                    // the tab asked for lights at once, as the head does; leaving the
-                    // picker, the one on show stays lit while it fades out
-                    readonly property string asked: face.mode === "wallpaper" || face.mode === "live" ? face.mode : face.displayMode
-                    readonly property bool on: kind.asked === kind.modelData.key
+                    readonly property bool on: face.mode === kind.modelData.key
                     readonly property color content: kind.on ? Theme.fgAccent : Theme.subtext
 
                     width: kindRail.width
@@ -622,7 +479,7 @@ Item {
         Binding { target: pickerLoader.item; property: "tinyH"; value: face.wallTinyH; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "itemGap"; value: face.wallCardGap; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "appliedPath"; value: face.appliedWallpaper; when: pickerLoader.item !== null }
-        Binding { target: pickerLoader.item; property: "live"; value: face.displayMode === "live"; when: pickerLoader.item !== null }
+        Binding { target: pickerLoader.item; property: "live"; value: face.mode === "live"; when: pickerLoader.item !== null }
         Binding { target: pickerLoader.item; property: "stableHeight"; value: face.stableContentHeight; when: pickerLoader.item !== null }
 
         Connections {
@@ -773,10 +630,10 @@ Item {
                 }
             }
             Keys.onDeletePressed: (event) => {
-                if (face.displayMode === "clipboard" && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
+                if (face.mode === "clipboard" && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
                     face.armOrClear();
                     event.accepted = true;
-                } else if (face.displayMode === "clipboard" && resultList.isSelectable(resultList.currentIndex)) {
+                } else if (face.mode === "clipboard" && resultList.isSelectable(resultList.currentIndex)) {
                     face.deleteRequested(resultList.currentIndex);
                     event.accepted = true;
                 } else {
@@ -815,35 +672,6 @@ Item {
                 color: Theme.subtext
                 visible: searchInput.text === ""
                 z: -1
-
-                onTextChanged: rollIn.restart()
-
-                SequentialAnimation {
-                    id: rollIn
-
-                    ParallelAnimation {
-                        NumberAnimation {
-                            target: ghost
-                            property: "opacity"
-                            from: 0
-                            to: 1
-                            duration: Theme.durEnter
-                        }
-
-                        NumberAnimation {
-                            target: ghost
-                            property: "anchors.verticalCenterOffset"
-                            from: 7
-                            to: 0
-                            duration: Theme.durEnter
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.easeEmphasizedDecel
-                        }
-
-                    }
-
-                }
-
             }
 
         }

@@ -34,7 +34,10 @@ Item {
     // in hand in edit mode: over its neighbours, and on the full bar a pill of its own
     property bool editLifted: false
 
-    readonly property int morphDuration: Theme.barDurEnter
+    property bool quickPanelMotion: false
+    readonly property int morphDuration: pill.quickPanelMotion ? Theme.launcherOpenMs : Theme.barDurEnter
+    readonly property int closeDuration: pill.quickPanelMotion ? Theme.launcherCloseMs : pill.morphDuration
+    readonly property int panelMotionDuration: pill.expanded || pill.altOpen ? pill.morphDuration : pill.closeDuration
     readonly property var morphEasing: Theme.easeEmphasizedDecel
 
     // the look picked on the module's card, and the one its face draws: a
@@ -150,7 +153,7 @@ Item {
 
     function beginTransition() {
         panelTransitionTimer.restart();
-        if (pill.anyOpen && !openWobble.running) {
+        if (!pill.quickPanelMotion && pill.anyOpen && !openWobble.running) {
             pill.resizeFrom = pill.popupMode ? shell.height : pill.height;
             resizeWobble.restart();
         }
@@ -219,7 +222,7 @@ Item {
     Timer {
         id: closingTimer
 
-        interval: pill.morphDuration
+        interval: pill.closeDuration
         onTriggered: pill.closing = false
     }
 
@@ -232,8 +235,8 @@ Item {
             closingTimer.restart();
         pill.popupMorphDuration = open ? pill.morphDuration : Theme.barDurExit;
         pill.popupMorphCurve = open ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel;
-        pill.panelFadePause = Theme.barMs(pill.expanded ? 150 : 0);
-        pill.panelFadeDuration = Theme.barMs(pill.expanded ? 220 : 150);
+        pill.panelFadePause = pill.quickPanelMotion ? 0 : Theme.barMs(pill.expanded ? 150 : 0);
+        pill.panelFadeDuration = pill.quickPanelMotion ? (open ? pill.morphDuration : pill.closeDuration) : Theme.barMs(pill.expanded ? 220 : 150);
         pill.compactFadePause = Theme.barMs(open ? 0 : 150);
         pill.compactFadeDuration = Theme.barMs(open ? 150 : 220);
     }
@@ -383,7 +386,8 @@ Item {
             pill.hoverOpen = false;
 
         panelTransitionTimer.restart();
-        pill.wobbleOpen(pill.anyOpen);
+        if (!pill.quickPanelMotion)
+            pill.wobbleOpen(pill.anyOpen);
     }
 
     readonly property int popupWidth: pill.popupIsAlt ? pill.altWidth : pill.panelWidth
@@ -465,7 +469,7 @@ Item {
 
     Behavior on implicitWidth {
         NumberAnimation {
-            duration: pill.exiting ? Theme.barMs(360) : pill.morphDuration
+            duration: pill.exiting ? Theme.barMs(360) : pill.panelMotionDuration
             easing.type: Easing.Bezier
             easing.bezierCurve: pill.exiting ? Theme.curveStandard : (pill.closing ? pill.closeCurve : pill.morphEasing)
         }
@@ -485,7 +489,7 @@ Item {
         } else {
             contentExit.stop();
             contentEnter.restart();
-            if (pill.lookSettled)
+            if (pill.lookSettled && !pill.quickPanelMotion)
                 (pill.popupMode ? pillJelly : jelly).kickAfter(0.08, Theme.barMs(120));
 
         }
@@ -544,7 +548,7 @@ Item {
             }
 
             NumberAnimation {
-                duration: pill.exiting ? 0 : pill.morphDuration
+                duration: pill.exiting ? 0 : pill.panelMotionDuration
                 easing.type: Easing.Bezier
                 easing.bezierCurve: pill.closing ? pill.closeCurve : pill.morphEasing
             }
@@ -580,7 +584,7 @@ Item {
     Timer {
         id: panelTransitionTimer
 
-        interval: Theme.barMs(420)
+        interval: pill.quickPanelMotion ? pill.panelMotionDuration : Theme.barMs(420)
         onTriggered: pill.panelTransitioning = false
         onRunningChanged: {
             if (running)
@@ -939,8 +943,8 @@ Item {
 
             anchors.fill: parent
             opacity: (!pill.panelFades || pill.expanded) ? 1 : 0
-            scale: (!pill.panelFades || pill.expanded) ? 1 : 1.04
-            visible: opacity > 0.01
+            scale: (!pill.panelFades || pill.expanded || pill.quickPanelMotion) ? 1 : 1.04
+            visible: opacity > 0.01 || (pill.quickPanelMotion && pill.expanded)
 
             HyprlandFocusGrab {
                 active: pill.expanded && pill.focusGrabs && !pill.hoverOpen

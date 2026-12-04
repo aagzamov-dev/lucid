@@ -24,7 +24,6 @@ Item {
     // set by the face while one mode's rows trade for another's, out of sight:
     // rows neither fade nor glide, and the pill lands where it is going. the
     // view applies the change at its next polish, so this outlasts the swap
-    property bool swapping: false
     // the pill's one feel, which a keyboard scroll shares: on different clocks
     // the pill dipped past the last row and came back
     readonly property int pillMs: Theme.ms(180)
@@ -264,8 +263,6 @@ Item {
         z: 0
 
         Behavior on slot {
-            enabled: !list.swapping
-
             NumberAnimation {
                 duration: list.pillMs
                 easing.type: Easing.OutCubic
@@ -274,8 +271,6 @@ Item {
         }
 
         Behavior on slotHeight {
-            enabled: !list.swapping
-
             NumberAnimation {
                 duration: list.pillMs
                 easing.type: Easing.OutCubic
@@ -331,8 +326,6 @@ Item {
         }
 
         add: Transition {
-            enabled: !list.swapping
-
             NumberAnimation {
                 property: "opacity"
                 from: 0
@@ -343,38 +336,7 @@ Item {
 
         }
 
-        populate: Transition {
-            SequentialAnimation {
-                PauseAnimation {
-                    duration: Theme.ms(Math.max(0, Math.min(view.ViewTransition.index, 9)) * 22)
-                }
-
-                ParallelAnimation {
-                    NumberAnimation {
-                        properties: "opacity"
-                        from: 0
-                        to: 1
-                        duration: Theme.ms(200)
-                        easing.type: Easing.OutCubic
-                    }
-
-                    NumberAnimation {
-                        properties: "y"
-                        from: view.ViewTransition.destination.y + 12
-                        duration: Theme.durEnter
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.easeEmphasizedDecel
-                    }
-
-                }
-
-            }
-
-        }
-
         remove: Transition {
-            enabled: !list.swapping
-
             NumberAnimation {
                 property: "opacity"
                 from: 1
@@ -386,8 +348,6 @@ Item {
         }
 
         displaced: Transition {
-            enabled: !list.swapping
-
             NumberAnimation {
                 properties: "y"
                 duration: Theme.durShort

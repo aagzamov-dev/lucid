@@ -301,6 +301,8 @@ Singleton {
     readonly property int barDurLong: Math.round(400 * root.barMotionScale)
     readonly property int barDurEnter: Math.round(320 * root.barMotionScale)
     readonly property int barDurExit: Math.round(190 * root.barMotionScale)
+    readonly property int launcherOpenMs: Math.round(200 * pf.motionScale)
+    readonly property int launcherCloseMs: Math.round(140 * pf.motionScale)
 
     readonly property int durQuick: Math.round(120 * root.motionScale)
     readonly property int durShort: Math.round(180 * root.motionScale)

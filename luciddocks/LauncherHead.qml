@@ -17,9 +17,6 @@ Item {
     readonly property int glyph: Math.round(20 * head.cs)
     readonly property int gap: Math.round(4 * head.cs)
 
-    // bumped by the face when the panel opens, so the set assembles rather
-    // than simply being there
-    property int entrance: 0
     readonly property int activeIndex: {
         for (var i = 0; i < head.modes.length; i++) {
             if (head.modes[i].key === head.current)
@@ -47,10 +44,6 @@ Item {
 
     signal chosen(string key)
     signal homeRequested()
-
-    function playEntrance() {
-        head.entrance++;
-    }
 
     implicitHeight: Prefs.launcherHeadH
 
@@ -195,45 +188,6 @@ Item {
                 transformOrigin: Item.Center
                 // the label is uncovered as the entry opens, never laid over the next icon
                 clip: true
-
-                Connections {
-                    target: head
-
-                    function onEntranceChanged() {
-                        arrive.restart();
-                    }
-
-                }
-
-                SequentialAnimation {
-                    id: arrive
-
-                    PauseAnimation {
-                        duration: Theme.ms(30 + entry.index * 34)
-                    }
-
-                    ParallelAnimation {
-                        NumberAnimation {
-                            target: entry
-                            property: "opacity"
-                            from: 0
-                            to: 1
-                            duration: Theme.durEnter
-                        }
-
-                        NumberAnimation {
-                            target: entry
-                            property: "scale"
-                            from: 0.6
-                            to: 1
-                            duration: Theme.durEnter
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveDefaultSpatial
-                        }
-
-                    }
-
-                }
 
                 // the fill is the indicator's; this only answers the pointer
                 StateLayer {

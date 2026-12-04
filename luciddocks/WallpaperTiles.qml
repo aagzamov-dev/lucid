@@ -155,23 +155,6 @@ Item {
             previewThrottle.restart();
         }
 
-        add: Transition {
-            NumberAnimation {
-                properties: "scale"
-                from: 0.6
-                duration: Theme.durEnter
-                easing.type: Easing.OutBack
-                easing.overshoot: 1.4
-            }
-
-            NumberAnimation {
-                properties: "opacity"
-                from: 0
-                duration: Theme.ms(200)
-            }
-
-        }
-
         // a mouse wheel scrolls the row sideways
         WheelHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
