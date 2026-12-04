@@ -8,6 +8,7 @@
     { "id": "clipboard", "keys": "SUPER + V", "desc": "Clipboard history", "category": "Lucid", "type": "exec", "cmd": "qs ipc call launcher clipboard" },
     { "id": "control-centre", "keys": "SUPER + A", "desc": "Control center", "category": "Lucid", "type": "exec", "cmd": "qs ipc call controlcentre toggle" },
     { "id": "settings", "keys": "SUPER + S", "desc": "Lucid Settings", "category": "Lucid", "type": "exec", "cmd": "qs ipc call settings toggle" },
+    { "id": "settings-super-i", "keys": "SUPER + I", "desc": "Lucid Settings", "category": "Lucid", "type": "exec", "cmd": "qs ipc call settings toggle" },
     { "id": "moji", "keys": "SUPER + period", "desc": "Emoji picker", "category": "Lucid", "type": "exec", "cmd": "qs ipc call moji toggle" },
     { "id": "keyboard", "keys": "SUPER + K", "desc": "On-screen keyboard", "category": "Lucid", "type": "exec", "cmd": "qs ipc call keyboard toggle" },
     { "id": "keybinds-sheet", "keys": "SUPER + slash", "desc": "Show keybinds", "category": "Lucid", "type": "exec", "cmd": "qs ipc call keybinds toggle" },

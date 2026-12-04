@@ -48,6 +48,7 @@ local function desktops(monitor)
             append(id)
         end
     end
+    table.sort(ids)
     return ids, present
 end
 

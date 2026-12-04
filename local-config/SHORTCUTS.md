@@ -1,6 +1,6 @@
 # Lucid shortcuts
 
-All 91 active desktop bindings on this machine. **Super + /** opens the live shortcut sheet.
+All 92 active desktop bindings on this machine. **Super + /** opens the live shortcut sheet.
 
 ## Screenshots
 
@@ -27,6 +27,7 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `SUPER + V` | Clipboard history |
 | `SUPER + A` | Control center |
 | `SUPER + S` | Lucid Settings |
+| `SUPER + I` | Lucid Settings |
 | `SUPER + L` | Lock screen |
 | `Super + .` | Emoji picker |
 | `SUPER + K` | On-screen keyboard |
@@ -136,7 +137,7 @@ The live keybind file uses **Super + Shift + Q** to close a window. The fork’s
 
 ## Additional controls
 
-- Use the **+** tile to add a desktop, **×** to remove an empty one, and the **≡** handle to reorder desktops within one monitor’s group.
+- Use **+** to add a desktop and **×** to remove an empty one. Desktops run in ascending number order on each monitor.
 - Swipe horizontally with three or four fingers to switch workspaces. Swipe down or up with three fingers to open or close Mission Control.
 - Tap either Ctrl key to find the pointer when the cursor plugin and pointer finder are enabled.
 - In desktop edit mode, press Ctrl + Z to undo. In the launcher, use Tab or Ctrl + 1–8 to change modes.

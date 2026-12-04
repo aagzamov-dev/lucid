@@ -283,13 +283,13 @@ Item {
             if (!slots.includes(slot) && ws && (ws.active || Monitors.windowsOn(ws).length > 0))
                 slots.push(slot);
         }
-        return slots.length || !available.length ? slots : [available[0]];
+        return slots.length || !available.length ? slots.sort((a, b) => a - b) : [available[0]];
     }
 
     function saveDesktops(key, slots) {
         const order = Object.assign({}, root.desktopOrder);
         const output = Monitors.nameOf(key);
-        const ids = slots.map(slot => slot + 1);
+        const ids = slots.map(slot => slot + 1).sort((a, b) => a - b);
         order[output] = ids;
         Prefs.desktopOrder = JSON.stringify(order);
         Quickshell.execDetached(["hyprctl", "eval", "require('modules.desktop_workspaces').set_order("
@@ -326,18 +326,6 @@ Item {
         }
     }
 
-    function arrangeDesktop(from, to) {
-        if (from === to || from < 0 || to < 0 || to >= root.slotCount) return;
-        const output = root.slotDisplays[from];
-        if (!output || root.slotDisplays[to] !== output) return;
-        const slots = root.listDesktops(output);
-        const oldIndex = slots.indexOf(from);
-        const newIndex = slots.indexOf(to);
-        if (oldIndex < 0 || newIndex < 0) return;
-        slots.splice(oldIndex, 1);
-        slots.splice(newIndex, 0, from);
-        root.saveDesktops(output, slots);
-    }
     // the overview's blocks: one per display, left to right as they stand on the
     // desk, or a single one with no heading. a workspace that belongs nowhere yet
     // opens on the display in use, so it sits with that one
@@ -2636,16 +2624,6 @@ Item {
                             height: root.tileH
                             opacity: root.stagger(tile.index, 0)
 
-                            Behavior on x {
-                                enabled: root.expanded && root.managedDesktops
-                                NumberAnimation { duration: Theme.barMs(180); easing.type: Easing.OutCubic }
-                            }
-
-                            Behavior on y {
-                                enabled: root.expanded && root.managedDesktops
-                                NumberAnimation { duration: Theme.barMs(180); easing.type: Easing.OutCubic }
-                            }
-
                             Rectangle {
                                 id: card
 
@@ -3211,8 +3189,7 @@ Item {
 
                     }
 
-                    // Controls sit above the live window previews so dragging a handle
-                    // can never accidentally move a window between desktops.
+                    // Desktop numbers and empty-desktop controls sit above the window previews.
                     Repeater {
                         model: root.managedDesktops ? root.slotCount : 0
 
@@ -3232,37 +3209,20 @@ Item {
                             Rectangle {
                                 x: Theme.dp(5)
                                 y: Theme.dp(5)
-                                width: Math.min(desktopControls.width - Theme.dp(12), gripLabel.implicitWidth + Theme.dp(12))
+                                width: Math.min(desktopControls.width - Theme.dp(12), desktopNumber.implicitWidth + Theme.dp(12))
                                 height: desktopControls.buttonSize
                                 radius: height / 2
                                 color: Theme.bgHigh
 
                                 Text {
-                                    id: gripLabel
+                                    id: desktopNumber
                                     anchors.centerIn: parent
-                                    text: "≡  " + desktopControls.ordinal
+                                    text: String(desktopControls.ordinal)
                                     color: Theme.text
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.dp(11)
                                 }
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                    preventStealing: true
-                                    Accessible.name: I18n.tr("Drag to reorder desktop")
-                                    property real downX: 0
-                                    property real downY: 0
-                                    onPressed: mouse => {
-                                        downX = mouse.x;
-                                        downY = mouse.y;
-                                    }
-                                    onReleased: mouse => {
-                                        if (Math.abs(mouse.x - downX) + Math.abs(mouse.y - downY) < 8) return;
-                                        const point = mapToItem(grid, mouse.x, mouse.y);
-                                        root.arrangeDesktop(desktopControls.index, root.slotAt(point.x, point.y));
-                                    }
-                                }
                             }
 
                             Rectangle {

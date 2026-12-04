@@ -43,11 +43,29 @@ For a clean install, use the fork installer. For an existing install, this merge
 )
 ```
 
+## Idle and sleep
+
+Press **Super + I** to open Lucid Settings, then go to **System → Idle**. On this machine, idle management starts at login. Under **When You Walk Away**, **Lock the screen** is set to 5 minutes, **Turn the screen off** is set to 10 minutes, and **Suspend** and **Always-on display** are off. Media playback and apps that request the screen stay awake can delay the idle actions.
+
+Systemd's idle action is `ignore`. The system-wide hibernation settings are applied separately with the drop-in below. To restore them on a fresh install, run:
+
+```bash
+sudo install -d /etc/systemd/sleep.conf.d
+sudo tee /etc/systemd/sleep.conf.d/90-disable-hibernate.conf >/dev/null <<'EOF'
+[Sleep]
+AllowHibernation=no
+AllowHybridSleep=no
+AllowSuspendThenHibernate=no
+EOF
+```
+
+Run `systemd-analyze cat-config systemd/sleep.conf` to check the drop-in and `qs ipc call idle status` to check that Lucid's idle timer is running.
+
 ## Mission Control
 
 Tap **Super** for Mission Control or press **Super + Space** for the bottom launcher. Both open on the monitor under the pointer. Clipboard history, commands, wallpaper, theme, and the emoji picker open near the bottom of that monitor.
 
-Each monitor starts with four desktops. Click **+** to add one, click **×** on an empty desktop to remove it, or drag the **≡** handle onto another desktop in the same monitor group to reorder them. Existing windows stay on the same desktop when it is reordered. Desktop order is saved in the live Lucid preferences and used by the workspace shortcuts. The profile leaves this saved order in place when applied.
+Each monitor starts with four desktops. Click **+** to add one and **×** to remove an empty one. Mission Control and the previous and next shortcuts use ascending desktop numbers within each monitor. Lucid saves which desktops you’ve added or removed in your live preferences.
 
 ## Focus, move, or hide windows
 
