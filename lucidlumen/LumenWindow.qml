@@ -1241,6 +1241,19 @@ FloatingWindow {
         win.say(paths.length === 1 ? I18n.tr("Path copied") : I18n.tr("%1 paths copied", paths.length));
     }
 
+    function canOpenInCode(path) {
+        return win.app.hasCodeEditor && path.startsWith("/");
+    }
+
+    function openInCode(path) {
+        win.app.call("code", {
+            "path": path
+        }, function(r) {
+            if (!r.ok)
+                win.say(I18n.tr("Could not open the folder in Code"));
+        });
+    }
+
     function unmount(v) {
         win.app.call("unmount", {
             "volume": v.id,
@@ -1872,6 +1885,9 @@ FloatingWindow {
                 "path": t.path
             });
             break;
+        case "codeHere":
+            win.openInCode(t.path);
+            break;
         case "bookmarkHere":
             win.app.call("bookmarkAdd", {
                 "path": t.path
@@ -2461,6 +2477,22 @@ FloatingWindow {
 
     onWidthChanged: sizeLater.restart()
     onHeightChanged: sizeLater.restart()
+
+    Shortcut {
+        sequences: ["Meta+C"]
+        context: Qt.WindowShortcut
+        enabled: !win.choosing && win.tab !== null && !win.tab.isSpecial && win.canOpenInCode(win.tab.path)
+        autoRepeat: false
+        onActivated: win.runBackground("codeHere")
+    }
+
+    Shortcut {
+        sequences: ["Meta+X"]
+        context: Qt.WindowShortcut
+        enabled: !win.choosing && win.tab !== null && !win.tab.isSpecial && win.tab.path.startsWith("/")
+        autoRepeat: false
+        onActivated: win.runBackground("terminalHere")
+    }
 
     Shortcut {
         sequences: ["Ctrl+T"]

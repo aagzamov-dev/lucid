@@ -147,6 +147,14 @@ def send(obj):
         sys.stdout.flush()
 
 
+def code_editor():
+    for name in ("code", "codium", "code-oss"):
+        path = shutil.which(name)
+        if path:
+            return path
+    return None
+
+
 def captured(fn, *args):
     # the desktop helper's one-shot commands print what they made, and sys.exit()
     # when they fail, which inside the main loop would end the daemon
@@ -406,7 +414,8 @@ class Lumen:
         return {"home": home, "user": real if real and real != "Unknown" else GLib.get_user_name(), "places": self.places(),
                 "bookmarks": self.bookmarks(), "volumes": self.volume_list(), "system": self.system, "trash": self.trash_count(),
                 "slotIcons": self.slot_icons(), "remoteRoot": REMOTE_ROOT, "schemes": self.schemes(),
-                "desktop": dk.desktop_dir(), "templates": dk.templates_dir() or ""}
+                "desktop": dk.desktop_dir(), "templates": dk.templates_dir() or "",
+                "hasCodeEditor": code_editor() is not None}
 
     def set_theme(self, name):
         if name != self.theme:
@@ -862,7 +871,25 @@ class Lumen:
         return {}
 
     def op_terminal(self, req):
-        subprocess.Popen(["xdg-terminal-exec", "--dir=" + req["path"]], start_new_session=True,
+        folder = req["path"]
+        launcher = shutil.which("xdg-terminal-exec")
+        if launcher:
+            argv = [launcher, "--dir=" + folder]
+        else:
+            kitty = shutil.which("kitty")
+            if not kitty or not os.path.isabs(folder) or not os.path.isdir(folder):
+                raise ValueError("A terminal launcher and an accessible folder are required")
+            argv = [kitty, "--directory", folder]
+        subprocess.Popen(argv, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {}
+
+    def op_code(self, req):
+        folder = req["path"]
+        editor = code_editor()
+        if not editor or not os.path.isabs(folder) or not os.path.isdir(folder):
+            raise ValueError("An installed code editor and a local folder are required")
+        subprocess.Popen([editor, folder], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return {}
 

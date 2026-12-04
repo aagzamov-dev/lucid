@@ -22,6 +22,7 @@ Scope {
     property string systemName: I18n.tr("System")
     property int trashCount: 0
     property bool ready: false
+    property bool hasCodeEditor: false
     // settings -> environment -> use legacy icons: the gtk theme's icons, not lucid's
     property bool legacyIcons: false
     // the icon theme's own pictures for the sidebar's places, for legacy icons
@@ -174,6 +175,7 @@ Scope {
             "legacy": app.legacyIcons
         }, function(r) {
             app.user = r.user || "";
+            app.hasCodeEditor = r.hasCodeEditor === true;
             app.places = r.places || [];
             app.bookmarks = r.bookmarks || [];
             app.systemName = r.system || I18n.tr("System");
