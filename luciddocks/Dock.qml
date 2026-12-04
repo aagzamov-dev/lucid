@@ -137,7 +137,7 @@ PanelWindow {
         target: dockWindow
         property: "seam"
         to: 1
-        duration: Theme.launcherCloseMs
+        duration: Prefs.menuCloseMs
         easing.type: Easing.OutCubic
     }
 
@@ -147,7 +147,7 @@ PanelWindow {
         target: dockWindow
         property: "seam"
         to: 0
-        duration: Theme.launcherOpenMs
+        duration: Prefs.menuOpenMs
         easing.type: Easing.OutCubic
     }
 
@@ -286,7 +286,7 @@ PanelWindow {
     }
 
     property int shellResizeMs: Theme.ms(60)
-    readonly property int launcherMotionMs: dockWindow.menuInDock ? Theme.launcherOpenMs : Theme.launcherCloseMs
+    readonly property int launcherMotionMs: dockWindow.menuInDock ? Prefs.menuOpenMs : Prefs.menuCloseMs
     readonly property var morphCurve: [0.4, 0, 0.2, 1, 1, 1]
     // the shell's resize curve: the launcher's morph, or the osd's
     property var shellCurve: dockWindow.morphCurve
@@ -350,7 +350,7 @@ PanelWindow {
     }
 
     function pulseMorph() {
-        dockWindow.shellResizeMs = dockWindow.menuInDock ? Theme.launcherOpenMs : Theme.launcherCloseMs;
+        dockWindow.shellResizeMs = dockWindow.menuInDock ? Prefs.menuOpenMs : Prefs.menuCloseMs;
         dockWindow.shellCurve = dockWindow.menuInDock ? Theme.easeEmphasizedDecel : dockWindow.morphCurve;
         dockWindow.dockFaceDelay = 0;
         dockWindow.dockFaceFade = 200;

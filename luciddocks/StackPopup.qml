@@ -31,7 +31,7 @@ Item {
     property real anchorLocalY: 0
     readonly property int cardW: Theme.dp(172)
     readonly property int cardH: Theme.dp(106)
-    property int fadeDuration: Theme.durEnter
+    property int fadeDuration: Prefs.menuOpenMs
     property var fadeEasing: Theme.easeEmphasizedDecel
 
     function normalizeAddress(a) {
@@ -49,10 +49,10 @@ Item {
     }
 
     onPopupVisibleChanged: {
-        popup.fadeDuration = popup.popupVisible ? Theme.durEnter : Theme.durExit;
+        popup.fadeDuration = popup.popupVisible ? Prefs.menuOpenMs : Prefs.menuCloseMs;
         popup.fadeEasing = popup.popupVisible ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel;
         if (popup.popupVisible)
-            cardJelly.kickAfter(0.08, Math.round(Theme.durEnter * 0.3));
+            cardJelly.kickAfter(0.08, Math.round(Prefs.menuOpenMs * 0.3));
         else
             cardJelly.rest();
     }

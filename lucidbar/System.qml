@@ -15,6 +15,8 @@ import qs.lucidui
 BarPill {
     id: root
 
+    panelMotionDuration: !root.expanded ? root.closeDuration : (root.viewSwitching ? root.viewTransitionDuration : root.morphDuration)
+
     // wired from shell.qml
     property var mprisMod: null
 
@@ -32,6 +34,7 @@ BarPill {
     readonly property bool inSubView: root.view !== "main"
 
     property bool viewSwitching: false
+    property int viewTransitionDuration: root.morphDuration
 
     // m3 easing, as authored in the spec
     readonly property var easeEmphasized: [0.2, 0, 0, 1, 1, 1]
@@ -48,7 +51,7 @@ BarPill {
     Timer {
         id: viewResetTimer
 
-        interval: Theme.barMs(700)
+        interval: root.closeDuration
         onTriggered: {
             if (!root.expanded)
                 root.view = "main";
@@ -59,7 +62,7 @@ BarPill {
     Timer {
         id: viewSwitchTimer
 
-        interval: Theme.barMs(600)
+        interval: root.viewTransitionDuration
         onTriggered: root.viewSwitching = false
     }
 
@@ -67,6 +70,7 @@ BarPill {
         if (root.view === v)
             return ;
 
+        root.viewTransitionDuration = v === "main" ? root.closeDuration : root.morphDuration;
         root.viewSwitching = true;
         viewSwitchTimer.restart();
 
@@ -1984,7 +1988,7 @@ BarPill {
                     enabled: root.viewSwitching
 
                     NumberAnimation {
-                        duration: root.morphDuration
+                        duration: root.viewTransitionDuration
                         easing.type: Easing.Bezier
                         easing.bezierCurve: root.morphEasing
                     }
@@ -2145,7 +2149,7 @@ BarPill {
                     enabled: root.viewSwitching
 
                     NumberAnimation {
-                        duration: root.morphDuration
+                        duration: root.viewTransitionDuration
                         easing.type: Easing.Bezier
                         easing.bezierCurve: root.morphEasing
                     }

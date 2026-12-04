@@ -375,7 +375,7 @@ Item {
         enabled: page.menu && page.menu.sliding
 
         NumberAnimation {
-            duration: Theme.barDurEnter
+            duration: page.menu.slideDuration
             easing.type: Easing.Bezier
             easing.bezierCurve: Theme.easeEmphasizedDecel
         }

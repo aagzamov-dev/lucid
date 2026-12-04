@@ -1170,15 +1170,9 @@ Item {
     }
 
     onWindowListChanged: root.syncWindowModel()
-    property int revealDuration: Theme.barMs(200)
-    property int compactFadePause: 0
-
     onExpandedChanged: {
-        root.revealDuration = Theme.barMs(root.expanded ? 420 : 200);
-        root.slideDuration = root.quickPreview ? (root.expanded ? Theme.barDurShort : Theme.barDurQuick)
-                                              : (root.expanded ? Theme.barDurEnter : Theme.barDurExit);
+        root.slideDuration = root.expanded ? Prefs.menuOpenMs : Prefs.menuCloseMs;
         root.slideCurve = root.expanded ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel;
-        root.compactFadePause = Theme.barMs(root.expanded ? 0 : 200);
         root.selectedIndex = -1;
         root.hoveredSlot = -1;
         root.pointedSlot = -1;
@@ -1326,7 +1320,7 @@ Item {
     // sliding: 0 off the top of the screen, 1 hung under the bar
     property real slideT: root.expanded ? 1 : 0
     onSlideTChanged: if (root.slideT === 0 && !root.expanded) root.previewScreen = null
-    property int slideDuration: Theme.barDurEnter
+    property int slideDuration: Prefs.menuCloseMs
     property var slideCurve: Theme.easeEmphasizedDecel
 
     // leaving, as BarPill does it: the dots fade first, then the pill fades and
@@ -1602,7 +1596,7 @@ Item {
 
     Behavior on reveal {
         NumberAnimation {
-            duration: root.revealDuration
+            duration: root.slideDuration
             easing.type: Easing.Linear
         }
 
@@ -1710,7 +1704,7 @@ Item {
                 enabled: root.popupMode && !root.slides
 
                 NumberAnimation {
-                    duration: root.popupExpanding ? Theme.barDurEnter : Theme.barDurExit
+                    duration: root.slideDuration
                     easing.type: Easing.Bezier
                     easing.bezierCurve: root.popupExpanding ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel
                 }
@@ -1721,7 +1715,7 @@ Item {
                 enabled: root.popupMode && !root.slides
 
                 NumberAnimation {
-                    duration: root.popupExpanding ? Theme.barDurEnter : Theme.barDurExit
+                    duration: root.slideDuration
                     easing.type: Easing.Bezier
                     easing.bezierCurve: root.popupExpanding ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel
                 }
@@ -1732,7 +1726,7 @@ Item {
                 enabled: root.popupMode && !root.slides
 
                 NumberAnimation {
-                    duration: root.popupExpanding ? Theme.barDurEnter : Theme.barDurExit
+                    duration: root.slideDuration
                     easing.type: Easing.Bezier
                     easing.bezierCurve: root.popupExpanding ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel
                 }
@@ -1743,7 +1737,7 @@ Item {
                 enabled: root.popupMode && !root.slides
 
                 NumberAnimation {
-                    duration: root.popupExpanding ? Theme.barDurEnter : Theme.barDurExit
+                    duration: root.slideDuration
                     easing.type: Easing.Bezier
                     easing.bezierCurve: root.popupExpanding ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel
                 }
@@ -2500,23 +2494,16 @@ Item {
                 }
 
                 Behavior on opacity {
-                    SequentialAnimation {
-                        PauseAnimation {
-                            duration: root.compactFadePause
-                        }
-
-                        NumberAnimation {
-                            duration: Theme.barMs(200)
-                            easing.type: Easing.OutCubic
-                        }
-
+                    NumberAnimation {
+                        duration: root.slideDuration
+                        easing.type: Easing.OutCubic
                     }
 
                 }
 
                 Behavior on scale {
                     NumberAnimation {
-                        duration: Theme.barMs(220)
+                        duration: root.slideDuration
                         easing.type: Easing.OutCubic
                     }
 

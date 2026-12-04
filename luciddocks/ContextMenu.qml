@@ -71,7 +71,7 @@ Item {
 
         return arr;
     }
-    property int fadeDuration: Theme.durEnter
+    property int fadeDuration: Prefs.menuOpenMs
     property var fadeEasing: Theme.easeEmphasizedDecel
 
     signal actionChosen(string id)
@@ -92,10 +92,10 @@ Item {
     }
 
     onMenuVisibleChanged: {
-        menu.fadeDuration = menu.menuVisible ? Theme.durEnter : Theme.durExit;
+        menu.fadeDuration = menu.menuVisible ? Prefs.menuOpenMs : Prefs.menuCloseMs;
         menu.fadeEasing = menu.menuVisible ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel;
         if (menu.menuVisible)
-            cardJelly.kickAfter(0.1, Math.round(Theme.durEnter * 0.3));
+            cardJelly.kickAfter(0.1, Math.round(Prefs.menuOpenMs * 0.3));
         else
             cardJelly.rest();
     }

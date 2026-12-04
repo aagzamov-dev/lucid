@@ -15,7 +15,8 @@ BarPill {
     readonly property bool coversBar: false
 
     opensOnHover: false
-    quickPanelMotion: true
+    panelWobbles: false
+    panelClosedScale: 1
     compactInteractive: false
     compactHovered: false
     shown: !!root.dockMod

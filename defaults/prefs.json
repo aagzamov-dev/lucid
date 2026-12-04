@@ -47,6 +47,8 @@
     "matugenSourceImage": "",
     "matugenSourceIndex": 0,
     "motionScale": 1,
+    "menuOpenDuration": 280,
+    "menuCloseDuration": 220,
     "osdDockMorph": true,
     "osdStyle": "notch",
     "osdToggles": "osd",

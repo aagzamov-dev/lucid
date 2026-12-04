@@ -1084,6 +1084,10 @@ Singleton {
     property alias surfaceDarkness: s.surfaceDarkness
     property alias surfaceTint: s.surfaceTint
     property alias motionScale: s.motionScale
+    property alias menuOpenDuration: s.menuOpenDuration
+    property alias menuCloseDuration: s.menuCloseDuration
+    readonly property int menuOpenMs: Math.max(0, Math.round(s.menuOpenDuration * s.motionScale))
+    readonly property int menuCloseMs: Math.max(0, Math.round(s.menuCloseDuration * s.motionScale))
     property alias jellyMotion: s.jellyMotion
     property alias jellyAmount: s.jellyAmount
     property alias fontFamily: s.fontFamily
@@ -1721,6 +1725,8 @@ Singleton {
         "surfaceDarkness": -1,
         "surfaceTint": -1,
         "motionScale": 1,
+        "menuOpenDuration": 280,
+        "menuCloseDuration": 220,
         "jellyMotion": true,
         "jellyAmount": 1,
         "fontFamily": "Google Sans",
@@ -2513,6 +2519,8 @@ Singleton {
             property real surfaceDarkness: -1
             property real surfaceTint: -1
             property real motionScale: 1
+            property int menuOpenDuration: 280
+            property int menuCloseDuration: 220
             property bool jellyMotion: true
             property real jellyAmount: 1
             property string fontFamily: "Google Sans"

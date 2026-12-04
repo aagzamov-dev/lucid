@@ -34,10 +34,15 @@ Item {
     // in hand in edit mode: over its neighbours, and on the full bar a pill of its own
     property bool editLifted: false
 
-    property bool quickPanelMotion: false
-    readonly property int morphDuration: pill.quickPanelMotion ? Theme.launcherOpenMs : Theme.barDurEnter
-    readonly property int closeDuration: pill.quickPanelMotion ? Theme.launcherCloseMs : pill.morphDuration
-    readonly property int panelMotionDuration: pill.expanded || pill.altOpen ? pill.morphDuration : pill.closeDuration
+    property bool panelWobbles: true
+    property real panelClosedScale: 1.04
+    readonly property int morphDuration: Prefs.menuOpenMs
+    readonly property int closeDuration: Prefs.menuCloseMs
+    // Incoming banners and reminders share this surface but keep their timing as it closes.
+    property bool lastSurfaceWasAlternate: false
+    readonly property bool alternateMotion: !pill.expanded && (pill.altOpen || pill.lastSurfaceWasAlternate)
+    readonly property int surfaceEnterDuration: pill.alternateMotion ? Theme.barDurEnter : pill.morphDuration
+    property int panelMotionDuration: pill.alternateMotion ? Theme.barDurEnter : (pill.expanded ? pill.morphDuration : pill.closeDuration)
     readonly property var morphEasing: Theme.easeEmphasizedDecel
 
     // the look picked on the module's card, and the one its face draws: a
@@ -153,7 +158,7 @@ Item {
 
     function beginTransition() {
         panelTransitionTimer.restart();
-        if (!pill.quickPanelMotion && pill.anyOpen && !openWobble.running) {
+        if (pill.panelWobbles && pill.anyOpen && !openWobble.running) {
             pill.resizeFrom = pill.popupMode ? shell.height : pill.height;
             resizeWobble.restart();
         }
@@ -171,12 +176,12 @@ Item {
     // kicked where the morph has slowed to the spring's pace, so it carries on past
     function wobbleOpen(open) {
         if (open) {
-            jelly.kickAfter(pill.jellyAmp(0.06, pill.popupMode ? pill.popupHeight : pill.openHeight), Math.round(pill.morphDuration * 0.42));
+            jelly.kickAfter(pill.jellyAmp(0.06, pill.popupMode ? pill.popupHeight : pill.openHeight), Math.round(pill.surfaceEnterDuration * 0.42));
         } else if (pill.popupMode) {
             jelly.rest();
-            pillJelly.kickAfter(-0.15, Math.round(Theme.barDurExit * 0.9));
+            pillJelly.kickAfter(-0.15, Math.round((pill.alternateMotion ? Theme.barDurExit : pill.closeDuration) * 0.9));
         } else {
-            jelly.kickAfter(-0.15, Math.round(pill.morphDuration * 0.7));
+            jelly.kickAfter(-0.15, Math.round(pill.panelMotionDuration * 0.7));
         }
         openWobble.restart();
     }
@@ -185,13 +190,13 @@ Item {
     Timer {
         id: openWobble
 
-        interval: pill.morphDuration
+        interval: pill.surfaceEnterDuration
     }
 
     Timer {
         id: resizeWobble
 
-        interval: Math.round(pill.morphDuration * 0.42)
+        interval: Math.round(pill.surfaceEnterDuration * 0.42)
         onTriggered: {
             const to = pill.popupMode ? pill.popupHeight : pill.openHeight;
             const dh = to - pill.resizeFrom;
@@ -203,8 +208,7 @@ Item {
 
     readonly property bool anyOpen: pill.expanded || pill.altOpen
 
-    property int panelFadePause: 0
-    property int panelFadeDuration: Theme.barMs(220)
+    property int panelFadeDuration: pill.closeDuration
     property int compactFadePause: 0
     property int compactFadeDuration: Theme.barMs(220)
 
@@ -212,33 +216,32 @@ Item {
     property int popupMorphDuration: pill.morphDuration
     property var popupMorphCurve: Theme.easeEmphasizedDecel
 
-    // a close takes as long as the open, but slow at first and soft at the end:
-    // the enter curve went most of the way in its first frame, and whatever the
-    // panel pushed aside jumped back. only while it closes: the face's own width
-    // changes keep the enter curve
+    // The softer close curve gives neighboring modules time to move back.
     property bool closing: false
     readonly property var closeCurve: [0.4, 0, 0.2, 1, 1, 1]
 
     Timer {
         id: closingTimer
 
-        interval: pill.closeDuration
+        interval: pill.alternateMotion ? Theme.barDurEnter : pill.closeDuration
         onTriggered: pill.closing = false
     }
 
     function syncFadeTimings() {
         var open = pill.expanded || pill.altOpen;
+        if (open)
+            pill.lastSurfaceWasAlternate = !pill.expanded;
+
         pill.closing = !open;
         if (open)
             closingTimer.stop();
         else
             closingTimer.restart();
-        pill.popupMorphDuration = open ? pill.morphDuration : Theme.barDurExit;
+        pill.popupMorphDuration = open ? pill.surfaceEnterDuration : (pill.alternateMotion ? Theme.barDurExit : pill.closeDuration);
         pill.popupMorphCurve = open ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel;
-        pill.panelFadePause = pill.quickPanelMotion ? 0 : Theme.barMs(pill.expanded ? 150 : 0);
-        pill.panelFadeDuration = pill.quickPanelMotion ? (open ? pill.morphDuration : pill.closeDuration) : Theme.barMs(pill.expanded ? 220 : 150);
-        pill.compactFadePause = Theme.barMs(open ? 0 : 150);
-        pill.compactFadeDuration = Theme.barMs(open ? 150 : 220);
+        pill.panelFadeDuration = pill.expanded ? pill.morphDuration : pill.closeDuration;
+        pill.compactFadePause = pill.alternateMotion ? Theme.barMs(open ? 0 : 150) : 0;
+        pill.compactFadeDuration = pill.alternateMotion ? Theme.barMs(open ? 150 : 220) : pill.panelFadeDuration;
     }
 
     onExpandedChanged: pill.syncFadeTimings()
@@ -386,7 +389,7 @@ Item {
             pill.hoverOpen = false;
 
         panelTransitionTimer.restart();
-        if (!pill.quickPanelMotion)
+        if (pill.panelWobbles)
             pill.wobbleOpen(pill.anyOpen);
     }
 
@@ -489,7 +492,7 @@ Item {
         } else {
             contentExit.stop();
             contentEnter.restart();
-            if (pill.lookSettled && !pill.quickPanelMotion)
+            if (pill.lookSettled && pill.panelWobbles)
                 (pill.popupMode ? pillJelly : jelly).kickAfter(0.08, Theme.barMs(120));
 
         }
@@ -584,7 +587,7 @@ Item {
     Timer {
         id: panelTransitionTimer
 
-        interval: pill.quickPanelMotion ? pill.panelMotionDuration : Theme.barMs(420)
+        interval: pill.alternateMotion ? Theme.barMs(420) : pill.panelMotionDuration
         onTriggered: pill.panelTransitioning = false
         onRunningChanged: {
             if (running)
@@ -750,7 +753,7 @@ Item {
             enabled: pill.popupMode
 
             NumberAnimation {
-                duration: pill.popupMorphDuration
+                duration: !pill.alternateMotion && pill.anyOpen ? pill.panelMotionDuration : pill.popupMorphDuration
                 easing.type: Easing.Bezier
                 easing.bezierCurve: pill.popupMorphCurve
             }
@@ -761,7 +764,7 @@ Item {
             enabled: pill.popupMode
 
             NumberAnimation {
-                duration: pill.popupMorphDuration
+                duration: !pill.alternateMotion && pill.anyOpen ? pill.panelMotionDuration : pill.popupMorphDuration
                 easing.type: Easing.Bezier
                 easing.bezierCurve: pill.popupMorphCurve
             }
@@ -770,7 +773,7 @@ Item {
 
         Behavior on radius {
             NumberAnimation {
-                duration: Theme.barMs(380)
+                duration: pill.alternateMotion ? Theme.barMs(380) : pill.panelMotionDuration
                 easing.type: Easing.OutCubic
             }
 
@@ -907,7 +910,7 @@ Item {
 
             Behavior on scale {
                 NumberAnimation {
-                    duration: Theme.barMs(220)
+                    duration: pill.alternateMotion ? Theme.barMs(220) : pill.panelMotionDuration
                     easing.type: Easing.OutCubic
                 }
 
@@ -943,8 +946,8 @@ Item {
 
             anchors.fill: parent
             opacity: (!pill.panelFades || pill.expanded) ? 1 : 0
-            scale: (!pill.panelFades || pill.expanded || pill.quickPanelMotion) ? 1 : 1.04
-            visible: opacity > 0.01 || (pill.quickPanelMotion && pill.expanded)
+            scale: (!pill.panelFades || pill.expanded) ? 1 : pill.panelClosedScale
+            visible: opacity > 0.01 || pill.expanded
 
             HyprlandFocusGrab {
                 active: pill.expanded && pill.focusGrabs && !pill.hoverOpen
@@ -954,31 +957,17 @@ Item {
             }
 
             Behavior on opacity {
-                SequentialAnimation {
-                    PauseAnimation {
-                        duration: pill.panelFadePause
-                    }
-
-                    NumberAnimation {
-                        duration: pill.panelFadeDuration
-                        easing.type: Easing.OutCubic
-                    }
-
+                NumberAnimation {
+                    duration: pill.panelFadeDuration
+                    easing.type: Easing.OutCubic
                 }
 
             }
 
             Behavior on scale {
-                SequentialAnimation {
-                    PauseAnimation {
-                        duration: pill.panelFadePause
-                    }
-
-                    NumberAnimation {
-                        duration: Theme.barMs(220)
-                        easing.type: Easing.OutCubic
-                    }
-
+                NumberAnimation {
+                    duration: pill.panelFadeDuration
+                    easing.type: Easing.OutCubic
                 }
 
             }

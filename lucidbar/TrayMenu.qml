@@ -21,6 +21,7 @@ Item {
     property int shown: 0
     // a page on its way in or out: the pages slide, and the height eases with them
     property bool sliding: false
+    property int slideDuration: Prefs.menuOpenMs
     readonly property Item page: tm.pageAt(tm.shown, pagesRep.count)
     readonly property real pageHeight: tm.page ? tm.page.contentHeight : 0
     readonly property real wantWidth: tm.page ? tm.page.wantWidth : tm.minW
@@ -72,6 +73,7 @@ Item {
         pages.append({
             "d": 0
         });
+        tm.slideDuration = Prefs.menuOpenMs;
         tm.sliding = true;
         slideEnd.restart();
         tm.shown = tm.trail.length;
@@ -81,6 +83,7 @@ Item {
         if (tm.shown === 0)
             return ;
 
+        tm.slideDuration = Prefs.menuCloseMs;
         tm.sliding = true;
         slideEnd.restart();
         tm.shown = tm.shown - 1;
@@ -103,7 +106,7 @@ Item {
     Timer {
         id: slideEnd
 
-        interval: Theme.barDurEnter + 40
+        interval: tm.slideDuration
         onTriggered: {
             tm.sliding = false;
             while (pages.count > tm.shown + 1)
@@ -215,7 +218,7 @@ Item {
 
     Behavior on implicitHeight {
         NumberAnimation {
-            duration: tm.sliding ? Theme.barDurEnter : Theme.durShort
+            duration: tm.sliding ? tm.slideDuration : Theme.durShort
             easing.type: Easing.Bezier
             easing.bezierCurve: tm.sliding ? Theme.easeEmphasizedDecel : Theme.curveStandard
         }

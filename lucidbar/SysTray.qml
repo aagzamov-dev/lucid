@@ -734,7 +734,7 @@ BarPill {
                         card.scale = 0.8;
 
                     appearAnim.restart();
-                    cardJelly.kickAfter(Math.min(0.09, Theme.dp(20) / Math.max(1, card.height)), Math.round(Theme.barDurEnter * 0.3));
+                    cardJelly.kickAfter(Math.min(0.09, Theme.dp(20) / Math.max(1, card.height)), Math.round(Prefs.menuOpenMs * 0.3));
                 }
 
                 function vanish() {
@@ -747,7 +747,7 @@ BarPill {
                     vanishAnim.stop();
                     card.scale = 0.92;
                     appearAnim.restart();
-                    cardJelly.kickAfter(0.05, Math.round(Theme.barDurEnter * 0.3));
+                    cardJelly.kickAfter(0.05, Math.round(Prefs.menuOpenMs * 0.3));
                 }
 
                 width: Math.round(Math.max(Theme.dp(220), Math.min(Theme.dp(320), Math.max(card.headWant, menu.implicitWidth))))
@@ -859,7 +859,7 @@ BarPill {
                         target: card
                         property: "opacity"
                         to: 1
-                        duration: Theme.barDurEnter
+                        duration: Prefs.menuOpenMs
                         easing.type: Easing.Bezier
                         easing.bezierCurve: Theme.easeEmphasizedDecel
                     }
@@ -868,7 +868,7 @@ BarPill {
                         target: card
                         property: "scale"
                         to: 1
-                        duration: Theme.barDurEnter
+                        duration: Prefs.menuOpenMs
                         easing.type: Easing.Bezier
                         easing.bezierCurve: Theme.easeEmphasizedDecel
                     }
@@ -882,12 +882,12 @@ BarPill {
                     target: card
                     property: "opacity"
                     to: 0
-                    duration: Theme.barDurQuick
+                    duration: Prefs.menuCloseMs
                 }
 
                 Behavior on radius {
                     NumberAnimation {
-                        duration: Theme.barDurEnter
+                        duration: Prefs.menuOpenMs
                         easing.type: Easing.Bezier
                         easing.bezierCurve: Theme.easeEmphasizedDecel
                     }
