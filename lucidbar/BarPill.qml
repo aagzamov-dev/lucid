@@ -355,7 +355,7 @@ Item {
         }
     }
 
-    readonly property bool popupMode: Prefs.barPopupMode
+    property bool popupMode: Prefs.barPopupMode
     readonly property int openWidth: pill.altOpen ? pill.altWidth : (pill.expanded ? pill.panelWidth : pill.compactWidth)
     readonly property int openHeight: pill.altOpen ? pill.altHeight : (pill.expanded ? pill.panelHeight : pill.compactHeight)
     readonly property int cornerRadius: pill.popupMode ? Math.min(pill.expandedRadius, Math.round(shell.height / 2)) : (pill.anyOpen ? pill.expandedRadius : Prefs.barPillRadius)
@@ -639,7 +639,7 @@ Item {
         }
 
         Behavior on color {
-            enabled: (pill.hostWindow ? pill.hostWindow.laidOut : false) && !Theme.paletteSwap
+            enabled: !!pill.hostWindow?.laidOut && !Theme.paletteSwap
 
             ColorAnimation {
                 duration: Theme.barMs(260)

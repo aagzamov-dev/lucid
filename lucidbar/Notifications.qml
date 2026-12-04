@@ -20,8 +20,8 @@ BarPill {
     lookPref: Prefs.notificationsStyle
     readonly property bool dotFace: root.look === "dot"
     readonly property int horizontalPadding: Theme.barDp(10)
-    readonly property real screenW: root.hostWindow ? root.hostWindow.screen.width : 1600
-    readonly property real screenH: root.hostWindow ? root.hostWindow.screen.height : 900
+    readonly property real screenW: root.hostWindow?.screen?.width ?? 1600
+    readonly property real screenH: root.hostWindow?.screen?.height ?? 900
     readonly property int maxPanelHeight: Math.min(Theme.dp(560), Math.max(Theme.dp(220), root.screenH - Theme.dp(80)))
     // measured, not guessed, so the list always gets the rest
     readonly property int chromeHeight: headerRow.height + (footerRow.visible ? footerRow.height + mainColumn.spacing : 0) + mainColumn.spacing + Theme.dp(30)
@@ -118,7 +118,6 @@ BarPill {
 
     }
     onExpandedChanged: {
-        Notifs.shadeOpen = root.expanded;
         if (root.expanded)
             shadeList.contentY = 0;
 
@@ -127,7 +126,7 @@ BarPill {
     // the popup lives on a layer with no keyboard interactivity, so a reply
     // field in it needs its own grab the way the expanded panel gets one
     HyprlandFocusGrab {
-        active: Notifs.replying && !root.expanded
+        active: root.showsPopups && root.shown && Notifs.replying && !root.expanded
         windows: root.hostWindow ? [root.hostWindow] : []
         onCleared: Notifs.replyingId = -1
     }
@@ -189,22 +188,6 @@ BarPill {
 
         }
 
-    }
-
-    Connections {
-        function onShadeRequested() {
-            root.expanded = true;
-        }
-
-        function onShadeCloseRequested() {
-            root.expanded = false;
-        }
-
-        function onShadeToggleRequested() {
-            root.expanded = !root.expanded;
-        }
-
-        target: Notifs
     }
 
     compactContent: [

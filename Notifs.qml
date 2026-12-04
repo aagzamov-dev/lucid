@@ -486,7 +486,7 @@ Singleton {
         }
     }
 
-    // set by the bar pill while its panel is up
+    // set by the shell while a notification shade is open
     property bool shadeOpen: false
 
     onShadeOpenChanged: {

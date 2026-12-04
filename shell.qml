@@ -122,6 +122,36 @@ ShellRoot {
         return list.length > 0 ? list[0] : null;
     }
 
+    function closeNotificationShades(except) {
+        for (const bar of bars.instances) {
+            if (bar.notificationModule !== except)
+                bar.notificationModule.expanded = false;
+        }
+        if (standaloneNotifications !== except)
+            standaloneNotifications.expanded = false;
+    }
+
+    function setNotificationShade(openOnly) {
+        const screen = Monitors.focusedScreen || Monitors.popupScreen;
+        if (!screen)
+            return;
+
+        const bar = Prefs.barEnabled ? bars.instances.find(bar => bar.screen === screen && bar.visible && bar.notificationModule.shown) : null;
+        const shade = bar ? bar.notificationModule : standaloneNotifications;
+        const alreadyOpen = shade.expanded && !shade.hoverOpen && (bar || notificationWindow.targetScreen === screen);
+        if (!openOnly && alreadyOpen) {
+            root.closeNotificationShades(null);
+            return;
+        }
+
+        if (!bar && notificationWindow.targetScreen !== screen) {
+            shade.expanded = false;
+            notificationWindow.targetScreen = screen;
+        }
+        shade.hoverOpen = false;
+        shade.expanded = true;
+    }
+
     // the modules' own ipc targets, here rather than in each bar, which would
     // claim them once per display: each reaches the main bar
     IpcHandler {
@@ -374,6 +404,7 @@ ShellRoot {
             readonly property var workspacesModule: workspacesMod
             readonly property var activityModule: activityMod
             readonly property var systemModule: systemMod
+            readonly property var notificationModule: notifMod
 
             PaletteFade {
                 active: bar.visible
@@ -392,6 +423,10 @@ ShellRoot {
             }
 
             visible: Prefs.loaded && bar.barUp && Monitors.surfacesUp
+            onVisibleChanged: {
+                if (!bar.visible)
+                    notifMod.expanded = false;
+            }
             property bool laidOut: false
             // stand-ins take room in edit mode, so this asks after the modules themselves
             readonly property bool anyModuleShown: Prefs.barZones.some((zone) => {
@@ -1459,6 +1494,14 @@ ShellRoot {
 
                 showsPopups: bar.primary
                 popupAlign: bar.alignOf("notifications")
+                onExpandedChanged: {
+                    if (notifMod.expanded)
+                        root.closeNotificationShades(notifMod);
+                }
+                onShownChanged: {
+                    if (!notifMod.shown)
+                        notifMod.expanded = false;
+                }
 
                 hostWindow: bar
                 x: bar.xOf("notifications")
@@ -2337,6 +2380,66 @@ ShellRoot {
         shotCards: shotCards
     }
 
+    // A focused display can have no bar, or a bar without a notification bell.
+    PanelWindow {
+        id: notificationWindow
+
+        property var targetScreen: null
+
+        screen: notificationWindow.targetScreen
+        visible: standaloneNotifications.expanded && Monitors.surfacesUp && Quickshell.screens.includes(notificationWindow.targetScreen)
+        color: "transparent"
+        implicitWidth: standaloneNotifications.panelWidth
+        implicitHeight: standaloneNotifications.panelHeight
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "lucid-notification-shade"
+        BackgroundEffect.blurRegion: Theme.blurAmount > 0 ? shadeRegion : null
+        anchors {
+            right: true
+            top: !Prefs.barBottom
+            bottom: Prefs.barBottom
+        }
+        margins {
+            right: Theme.dp(16)
+            top: Theme.dp(16)
+            bottom: Theme.dp(16)
+        }
+        onVisibleChanged: {
+            if (!notificationWindow.visible)
+                standaloneNotifications.expanded = false;
+        }
+
+        Region {
+            id: shadeRegion
+
+            width: notificationWindow.width
+            height: notificationWindow.height
+            radius: Theme.shapeXl
+        }
+
+        Notifications {
+            id: standaloneNotifications
+
+            hostWindow: notificationWindow
+            shown: true
+            showsPopups: false
+            popupMode: false
+            compactInteractive: false
+            compactHeight: 0
+            panelFades: false
+            anchors.fill: parent
+            transform: Scale {
+                origin.y: standaloneNotifications.height / 2
+                yScale: Prefs.barBottom ? -1 : 1
+            }
+            onExpandedChanged: {
+                if (standaloneNotifications.expanded)
+                    root.closeNotificationShades(standaloneNotifications);
+            }
+        }
+    }
+
     PinBoard {
         id: shotPins
 
@@ -2480,6 +2583,18 @@ ShellRoot {
     }
 
     Connections {
+        function onShadeRequested() {
+            root.setNotificationShade(true);
+        }
+
+        function onShadeCloseRequested() {
+            root.closeNotificationShades(null);
+        }
+
+        function onShadeToggleRequested() {
+            root.setNotificationShade(false);
+        }
+
         function onSettingsRequested() {
             settingsMod.show("notifications");
         }
@@ -2527,6 +2642,12 @@ ShellRoot {
             when: (dock.launcherPlacement || Monitors.dockPlacement) !== null
         }
 
+    }
+
+    Binding {
+        target: Notifs
+        property: "shadeOpen"
+        value: standaloneNotifications.expanded || bars.instances.some(bar => bar.visible && bar.notificationModule.expanded)
     }
 
     Instantiator {

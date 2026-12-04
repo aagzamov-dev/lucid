@@ -274,9 +274,8 @@ BarPill {
     property bool tipOverCard: false
     property int tipAnimMs: Theme.barDurShort
     property int tipAnimEase: Easing.OutCubic
-    property bool tipDragging: false
     property bool tipOnIcon: false
-    readonly property bool tipWanted: (root.tipOverPill && root.tipOnIcon) || root.tipOverCard || root.tipDragging
+    readonly property bool tipWanted: (root.tipOverPill && root.tipOnIcon) || root.tipOverCard
     readonly property int tipGap: Theme.dp(6)
     // grows each icon's slab a little; the row spacing is 8, so gaps stay dead
     readonly property int tipSlabPad: Theme.dp(2)
@@ -317,21 +316,6 @@ BarPill {
         root.tipViewTarget = root.tipTarget;
     }
 
-    // the icon the pointer is over already drives the tooltip, so a click can
-    // reuse it to open the view that owns that status
-    readonly property var viewForKind: ({
-        "wifi": "wifi",
-        "bluetooth": "bluetooth",
-        "volume": "output"
-    })
-
-    function aimedView() {
-        if (!root.tipOnIcon || root.tipKind === "")
-            return "main";
-
-        return root.viewForKind[root.tipKind] || "main";
-    }
-
     function tipClose() {
         tipShowTimer.stop();
         tipHideTimer.stop();
@@ -339,14 +323,6 @@ BarPill {
         root.tipOverCard = false;
         root.tipOnIcon = false;
         root.tipShown = false;
-    }
-
-    function tipSetVolume(v) {
-        if (!root.sink || !root.sink.audio)
-            return ;
-
-        root.sink.audio.muted = false;
-        root.setVolume(v);
     }
 
     // every sink on one card shares node.description, and it differs only in a
@@ -597,14 +573,7 @@ BarPill {
             readMaxProc.running = true;
 
     }
-    // the glyph the pointer is on decides where the panel opens
-    onCompactClicked: {
-        const want = root.aimedView();
-        root.view = want;
-        if (want === "output")
-            sinkPortsProc.running = true;
-
-    }
+    onCompactClicked: root.view = "main"
     onExpandedChanged: {
         if (expanded) {
             root.tipClose();
@@ -2504,15 +2473,13 @@ BarPill {
             // measured off unconstrained metrics, since an eliding Text reports
             // its elided width and would pin the card at whatever it first got
             readonly property real natural: {
-                let w = Math.max(tipOverlineText.implicitWidth, tipTitleMetrics.width + (root.tipViewKind === "volume" ? Theme.dp(36) : 0));
+                let w = Math.max(tipOverlineText.implicitWidth, tipTitleMetrics.width);
                 if (tipSupportText.visible)
                     w = Math.max(w, tipSupportMetrics.width);
 
                 return Math.ceil(w) + 2;
             }
-            readonly property int floorW: root.tipViewKind === "volume" ? Theme.dp(240) : Theme.dp(132)
-
-            width: Math.ceil(Math.min(Theme.dp(320), Math.max(tipCard.floorW, tipCard.natural + tipCard.pad * 2)))
+            width: Math.ceil(Math.min(Theme.dp(320), Math.max(Theme.dp(132), tipCard.natural + tipCard.pad * 2)))
             height: Math.round(tipCol.implicitHeight + tipCard.pad * 2 - Theme.dp(4))
             x: root.tipCardX
             y: root.overlayY(root.compactHeight, root.tipGap, tipCard.height)
@@ -2523,51 +2490,11 @@ BarPill {
 
             // the only hover-enabled area in the card, so nothing can steal it
             MouseArea {
-                id: tipCardArea
-
                 anchors.fill: parent
                 hoverEnabled: true
-                cursorShape: root.tipViewKind === "volume" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                acceptedButtons: Qt.NoButton
                 onEntered: root.tipOverCard = true
                 onExited: root.tipOverCard = false
-                onPressed: (mouse) => {
-                    if (root.tipViewKind !== "volume")
-                        return ;
-
-                    if (tipMute.hitBy(mouse.x, mouse.y)) {
-                        root.toggleVolMute();
-                        return ;
-                    }
-                    const sp = tipSlider.mapFromItem(tipCardArea, mouse.x, mouse.y);
-                    if (sp.y < -10 || sp.y > tipSlider.height + 10)
-                        return ;
-
-                    root.tipDragging = true;
-                    tipSlider.live = tipSlider.valueAt(sp.x);
-                    root.tipSetVolume(tipSlider.live);
-                }
-                // the slider shows the pointer, not pipewire's echo of it, which lags
-                onPositionChanged: (mouse) => {
-                    if (!root.tipDragging)
-                        return ;
-
-                    tipSlider.live = tipSlider.valueAt(tipSlider.mapFromItem(tipCardArea, mouse.x, mouse.y).x);
-                    root.tipSetVolume(tipSlider.live);
-                }
-                onReleased: root.tipDragging = false
-                onCanceled: root.tipDragging = false
-                onWheel: (wheel) => {
-                    if (root.tipViewKind === "volume")
-                        root.tipSetVolume(root.volumePercent + (wheel.angleDelta.y > 0 ? 5 : -5));
-
-                    wheel.accepted = true;
-                }
-
-                HeldPointer {
-                    held: root.tipDragging
-                    cursor: root.tipViewKind === "volume" ? Qt.PointingHandCursor : Qt.ArrowCursor
-                }
-
             }
 
             TextMetrics {
@@ -2606,7 +2533,7 @@ BarPill {
                 LText {
                     id: tipTitleText
 
-                    width: tipCol.width - (root.tipViewKind === "volume" ? Theme.dp(36) : 0)
+                    width: tipCol.width
                     role: "titleMedium"
                     weight: 600
                     text: root.tipTitle
@@ -2623,53 +2550,6 @@ BarPill {
                     text: root.tipSupport
                     elide: Text.ElideRight
                     bottomPadding: Theme.dp(2)
-                }
-
-                Slider {
-                    id: tipSlider
-
-                    visible: root.tipViewKind === "volume"
-                    enabled: false
-                    width: tipCol.width
-                    height: Theme.dp(30)
-                    from: 0
-                    to: 100
-                    value: root.volumePercent
-                    showValue: false
-                    activeColor: root.volMuted ? Theme.outlineStrong : Theme.primary
-                    inactiveColor: Theme.surfaceHighest
-                    // the card's own drag drives it directly, so only the rest is eased
-                    easeValue: tipCard.visible && !root.tipDragging
-                    held: root.tipDragging
-                }
-
-            }
-
-            Rectangle {
-                id: tipMute
-
-                function hitBy(px, py) {
-                    return px >= tipMute.x && px <= tipMute.x + tipMute.width && py >= tipMute.y && py <= tipMute.y + tipMute.height;
-                }
-
-                readonly property bool hovered: tipCardArea.containsMouse && tipMute.hitBy(tipCardArea.mouseX, tipCardArea.mouseY)
-
-                visible: root.tipViewKind === "volume"
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.rightMargin: Theme.dp(10)
-                anchors.topMargin: Theme.dp(10)
-                width: Theme.dp(32)
-                height: Theme.dp(32)
-                radius: Theme.dp(16)
-                color: root.volMuted ? Theme.errorContainer : (tipMute.hovered ? Theme.alpha(Theme.text, Theme.stateHover) : "transparent")
-
-                Icon {
-                    anchors.centerIn: parent
-                    name: root.volumeIcon(root.volumePercent, root.volMuted)
-                    size: Theme.dp(18)
-                    fill: 1
-                    color: root.volMuted ? Theme.fgErrorContainer : Theme.subtext
                 }
 
             }
