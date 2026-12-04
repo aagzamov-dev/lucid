@@ -76,5 +76,24 @@
   "barSideMargin": 24,
   "barSpacing": 8,
   "barZoneGap": 26,
-  "barFullCorner": 40
+  "barFullCorner": 40,
+  "barLayout": {
+    "left": [
+      "workspaces",
+      "window",
+      "media",
+      "tray"
+    ],
+    "center": [
+      "start",
+      "apps",
+      "clock"
+    ],
+    "right": [
+      "notifications",
+      "system",
+      "power",
+      "privacy"
+    ]
+  }
 }

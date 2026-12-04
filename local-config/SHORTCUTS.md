@@ -1,6 +1,6 @@
 # Lucid shortcuts
 
-All 86 active desktop bindings. **Super + /** opens the live shortcut sheet.
+All 90 active desktop bindings. **Super + /** opens the live shortcut sheet.
 
 ## Screenshots
 
@@ -25,7 +25,9 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `SUPER + B` | Wallpaper picker |
 | `SUPER + T` | Theme picker |
 | `SUPER + SHIFT + V` | Clipboard history |
+| `SUPER + A` | Control center |
 | `SUPER + S` | Lucid Settings |
+| `SUPER + L` | Lock screen |
 | `Super + .` | Emoji picker |
 | `SUPER + K` | On-screen keyboard |
 | `Super + /` | Show keybinds |
@@ -44,9 +46,11 @@ Inside the screenshot picker, press **A** to choose area mode.
 
 | Shortcut | Action |
 | --- | --- |
+| `ALT + Tab` | Focus the other monitor |
+| `` ALT + ` `` | Focus the next window on this monitor |
 | `CTRL + ALT + Tab` | Window switcher, every workspace |
 | `CTRL + ALT + SHIFT + Tab` | Window switcher, stepping back |
-| `SUPER + C` | Close window |
+| `SUPER + Q` | Close window |
 | `SUPER + M` | Exit Hyprland |
 | `SUPER + V` | Toggle floating |
 | `SUPER + F` | Toggle fullscreen |
