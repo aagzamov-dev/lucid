@@ -559,10 +559,13 @@ Column {
 
             M3Chips {
                 width: parent.width
-                current: Prefs.monitorDockScreen === "" ? "" : Monitors.keyOf(Monitors.dockPlacement)
+                current: Monitors.dockEverywhere ? "*" : (Prefs.monitorDockScreen === "" ? "" : Monitors.keyOf(Monitors.dockPlacement))
                 options: [{
                     "key": "",
                     "label": I18n.tr("With the shell")
+                }, {
+                    "key": "*",
+                    "label": I18n.tr("Every display")
                 }].concat(page.displayChips)
                 onChosen: (k) => {
                     return Monitors.setDockScreen(k);

@@ -12,6 +12,13 @@ import qs.lucidui as UI
 PanelWindow {
     id: dockWindow
 
+    property var primaryDock: null
+    property bool fixedOutput: false
+    property var resolveDock: () => dockWindow
+    property var openDock: () => dockWindow
+    property bool peerNeedsToplevelPolling: false
+    signal menuOpened()
+
     PaletteFade {
         active: dockWindow.visible
     }
@@ -349,7 +356,7 @@ PanelWindow {
         if (dockWindow.menuOpen)
             return ;
 
-        dockWindow.launcherScreen = Prefs.dockOn ? null : Monitors.focusedScreen;
+        dockWindow.launcherScreen = dockWindow.fixedOutput || Prefs.dockOn ? null : Monitors.focusedScreen;
     }
 
     function pulseMorph() {
@@ -515,8 +522,12 @@ PanelWindow {
     }
 
     onMenuOpenChanged: {
-        if (dockWindow.menuOpen) restoreLauncherScreen.stop();
-        else restoreLauncherScreen.restart();
+        if (dockWindow.menuOpen) {
+            dockWindow.menuOpened();
+            restoreLauncherScreen.stop();
+        } else {
+            restoreLauncherScreen.restart();
+        }
         if (dockWindow.menuOpen)
             dockWindow.launcherBuilt = true;
         else
@@ -525,7 +536,7 @@ PanelWindow {
         dockWindow.armedPower = "";
         // window titles only reach lastIpcObject on a refresh, and search reads them
         if (dockWindow.menuOpen)
-            toplevelRefresh.restart();
+            (primaryDock || dockWindow).queueToplevelRefresh();
 
         if (dockWindow.menuOpen) {
             // opened on the picker it was shut on: the mode stays the same, so
@@ -545,6 +556,7 @@ PanelWindow {
     // the dock grows into the launcher only while it is in the dock; lent to a bar
     // module, the dock stays as it is
     onMenuInDockChanged: {
+        dockWindow.armLauncherGrab();
         if (dockWindow.menuInDock)
             dockWindow.faceLent = null;
 
@@ -619,7 +631,8 @@ PanelWindow {
     }
 
     property string fallbackWallpaper: Qt.resolvedUrl("../assets/fallback.jpg").toString().replace("file://", "")
-    property var scannedApps: []
+    property var scannedApps: primaryDock ? primaryDock.scannedApps : []
+    readonly property var launchCounts: primaryDock ? primaryDock.launchCounts : usageAdapter.counts
     readonly property string currentTheme: Prefs.currentTheme
     property string pendingWallpaper: ""
     property point pendingOrigin: Qt.point(-1, -1)
@@ -652,6 +665,10 @@ PanelWindow {
 
     // quickshell only fills lastIpcObject on an explicit refresh, so without
     // this a new window waits out the poll below before it reaches the dock
+    function queueToplevelRefresh() {
+        toplevelRefresh.restart();
+    }
+
     Timer {
         id: toplevelRefresh
 
@@ -661,6 +678,7 @@ PanelWindow {
 
     Connections {
         target: Hyprland
+        enabled: !dockWindow.primaryDock
 
         function onRawEvent(event) {
             switch (event.name) {
@@ -688,11 +706,12 @@ PanelWindow {
         }
     }
 
-    // safety net for anything the events above miss
+    // Floating windows can move without an event. One poll serves all displays.
+    readonly property bool needsToplevelPolling: dockWindow.visible && (dockWindow.menuOpen || dockWindow.dockRevealed || (Prefs.dockDynamicHide && dockWindow.windowsOnScreen.floating))
+
     Timer {
         interval: 4000
-        // floating windows move without an event, so dynamic hiding keeps checking
-        running: dockWindow.visible && (dockWindow.menuOpen || dockWindow.dockRevealed || (Prefs.dockDynamicHide && dockWindow.windowsOnScreen.floating))
+        running: !dockWindow.primaryDock && (dockWindow.needsToplevelPolling || dockWindow.peerNeedsToplevelPolling)
         repeat: true
         onTriggered: Hyprland.refreshToplevels()
     }
@@ -1095,12 +1114,6 @@ PanelWindow {
         return idx;
     }
 
-    readonly property var pinnedCommands: {
-        var cmds = {};
-        for (var i = 0; i < appListModel.count; i++) cmds[appListModel.get(i).command] = i;
-        return cmds;
-    }
-
     function entryForClass(cls) {
         var key = cls.toLowerCase();
         var hit = dockWindow.classIndex[key];
@@ -1114,8 +1127,11 @@ PanelWindow {
         return null;
     }
 
-    // the bar's apps module lists the same pins, by the same icons
-    readonly property var pinnedList: pinnedAdapter.pinnedApps
+    // All docks edit the same model. The primary dock owns the file and the
+    // saved list used by the bar's apps module.
+    readonly property var appListModel: primaryDock ? primaryDock.appListModel : localPinnedModel
+    readonly property var pinnedList: primaryDock ? primaryDock.pinnedList : pinnedAdapter.pinnedApps
+    onPinnedListChanged: Qt.callLater(dockWindow.syncRunningApps)
 
     function iconFor(name) {
         return IconTheme.resolve(name);
@@ -1217,7 +1233,7 @@ PanelWindow {
     }
 
     function appRows(q) {
-        var counts = usageAdapter.counts || {};
+        var counts = dockWindow.launchCounts || {};
         var scored = [];
         for (var i = 0; i < dockWindow.scannedApps.length; i++) {
             var app = dockWindow.scannedApps[i];
@@ -1980,6 +1996,10 @@ PanelWindow {
     }
 
     function recordLaunch(name) {
+        if (primaryDock) {
+            primaryDock.recordLaunch(name);
+            return;
+        }
         var counts = usageAdapter.counts || {};
         var key = name.toLowerCase();
         counts[key] = (counts[key] || 0) + 1;
@@ -2116,6 +2136,9 @@ PanelWindow {
     }
 
     function loadAppsFromDisk() {
+        if (primaryDock)
+            return;
+
         var apps = null;
         try {
             var raw = pinnedFile.text();
@@ -2126,24 +2149,37 @@ PanelWindow {
         } catch (e) {
             console.warn("pinned.json parse failed, falling back to defaults:", e);
         }
-        if (!apps || apps.length === 0)
+        if (!Array.isArray(apps) || apps.length === 0)
             apps = pinnedAdapter.pinnedApps;
 
+        const rows = apps.map(a => ({
+            "appKey": a.appKey,
+            "iconName": a.iconName,
+            "command": a.command,
+            "appId": a.appId,
+            "displayName": dockWindow.builtinName(a.appKey) || a.name || a.appId || a.appKey,
+            "justAdded": false
+        }));
+        // A file watcher can see our own save. Keep the live delegates in place.
+        if (appListModel.count === rows.length && rows.every((row, i) => {
+            const current = appListModel.get(i);
+            return current.appKey === row.appKey && current.iconName === row.iconName
+                && current.command === row.command && current.appId === row.appId
+                && current.displayName === row.displayName;
+        }))
+            return;
+
         appListModel.clear();
-        for (var i = 0; i < apps.length; i++) {
-            var a = apps[i];
-            appListModel.append({
-                "appKey": a.appKey,
-                "iconName": a.iconName,
-                "command": a.command,
-                "appId": a.appId,
-                "displayName": dockWindow.builtinName(a.appKey) || a.name || a.appId || a.appKey,
-                "justAdded": false
-            });
-        }
+        for (const row of rows)
+            appListModel.append(row);
     }
 
     function persistOrder() {
+        if (primaryDock) {
+            primaryDock.persistOrder();
+            return;
+        }
+
         var arr = [];
         for (var i = 0; i < appListModel.count; i++) {
             var item = appListModel.get(i);
@@ -2187,10 +2223,11 @@ PanelWindow {
         if (command === "")
             return false;
 
-        var dupe = dockWindow.pinnedCommands[command];
-        if (dupe !== undefined) {
-            dockWindow.bumpPinned(dupe);
-            return false;
+        for (var i = 0; i < appListModel.count; i++) {
+            if (appListModel.get(i).command === command) {
+                dockWindow.bumpPinned(i);
+                return false;
+            }
         }
         var at = (index === undefined || index < 0 || index > appListModel.count) ? appListModel.count : index;
         appListModel.insert(at, {
@@ -2431,6 +2468,8 @@ PanelWindow {
     // off for a beat when displays change, so a surface torn down with an
     // unplugged one is remapped rather than staying gone until a reload
     visible: Monitors.surfacesUp
+    onScreenChanged: dockWindow.armLauncherGrab()
+    onVisibleChanged: dockWindow.armLauncherGrab()
     // on the bar the launcher keeps its own place by margin, over the bar's zone
     margins.bottom: dockWindow.barLift
     exclusionMode: (dockWindow.exclusionTick, Prefs.barHoldsBottom) ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -2438,6 +2477,7 @@ PanelWindow {
     onOnBarChanged: Qt.callLater(() => {
         return dockWindow.exclusionTick++;
     })
+    WlrLayershell.namespace: "lucid-dock"
     WlrLayershell.keyboardFocus: dockWindow.menuInDock ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // over a fullscreen window hyprland fades the top layer out, so a closing
     // launcher keeps the overlay until it has shrunk and gone down
@@ -2451,35 +2491,40 @@ PanelWindow {
     }
 
     Component.onCompleted: {
-        dockWindow.loadAppsFromDisk();
         dockWindow.appliedWallpaper = dockWindow.currentWallpaperPath();
-        if (dockWindow.appliedWallpaper === "")
-            dockWindow.applyWallpaper(dockWindow.fallbackWallpaper);
-
-        appScanner.running = true;
-        if (Prefs.loaded)
-            wallpaperScanner.scan(false);
+        if (primaryDock) {
+            wallpaperState.current = dockWindow.appliedWallpaper;
+        } else {
+            dockWindow.loadAppsFromDisk();
+            if (dockWindow.appliedWallpaper === "")
+                dockWindow.applyWallpaper(dockWindow.fallbackWallpaper);
+            appScanner.running = true;
+            if (Prefs.loaded)
+                wallpaperScanner.scan(false);
+        }
 
         dockWindow.seam = dockWindow.splitWanted ? 1 : 0;
     }
 
     Connections {
         function onThemeChangeRequested(id) {
+            if (primaryDock) return;
+            dockWindow.openDock().menuOpen = false;
             dockWindow.switchTheme(id);
         }
 
         function onWallpapersChanged() {
-            wallpaperScanner.scan();
+            if (!primaryDock || dockWindow.menuOpen) wallpaperScanner.scan();
         }
 
         function onWallpaperDirChanged() {
-            wallpaperScanner.scan(false);
+            if (!primaryDock || dockWindow.menuOpen) wallpaperScanner.scan(false);
         }
 
         // the videos are only listed while live wallpapers are on, and the Live
         // tab goes with them
         function onLiveWallpapersChanged() {
-            wallpaperScanner.scan(false);
+            if (!primaryDock || dockWindow.menuOpen) wallpaperScanner.scan(false);
             if (!Prefs.liveWallpapers && dockWindow.mode === "live")
                 dockWindow.setSearchText(">wallpaper", true);
 
@@ -2487,9 +2532,8 @@ PanelWindow {
 
         // the strip's cards and thumbnails are ready before it first opens
         function onLoadedChanged() {
-            if (Prefs.loaded)
+            if (Prefs.loaded && !primaryDock)
                 wallpaperScanner.scan(false);
-
         }
 
         function onDockShowRunningChanged() {
@@ -2497,6 +2541,7 @@ PanelWindow {
         }
 
         function onPinnedResetRequested() {
+            if (primaryDock) return;
             appListModel.clear();
             var defaults = pinnedAdapter.pinnedApps;
             for (var i = 0; i < defaults.length; i++) {
@@ -2517,55 +2562,70 @@ PanelWindow {
         target: Prefs
     }
 
+    function targetScreen(output) {
+        return Quickshell.screens.find(s => s.name === output) || Monitors.focusedScreen;
+    }
+
+    function toggleLauncherAt(screen) {
+        if (dockWindow.menuOpen && (!screen || dockWindow.screen === screen)) {
+            dockWindow.menuOpen = false;
+            return;
+        }
+        if (!dockWindow.fixedOutput) dockWindow.launcherScreen = screen;
+        dockWindow.setSearchText("");
+        dockWindow.menuOpen = true;
+    }
+
+    function showLauncherMode(screen, mode) {
+        if (mode === "clipboard" && dockWindow.menuOpen && dockWindow.mode === mode
+            && (!screen || dockWindow.screen === screen)) {
+            dockWindow.menuOpen = false;
+            return;
+        }
+        if (!dockWindow.fixedOutput) dockWindow.launcherScreen = screen;
+        dockWindow.setSearchText(dockWindow.prefixFor(mode), mode === "live");
+        dockWindow.menuOpen = true;
+    }
+
     IpcHandler {
         target: "launcher"
+        enabled: !dockWindow.primaryDock
 
         function toggleOn(output: string): void {
-            const screen = Quickshell.screens.find(s => s.name === output);
-            if (dockWindow.menuOpen && (!screen || dockWindow.screen === screen)) {
-                dockWindow.menuOpen = false;
-                return;
-            }
-            dockWindow.setSearchText("");
-            dockWindow.launcherScreen = screen || Monitors.focusedScreen;
-            dockWindow.menuOpen = true;
+            const screen = dockWindow.targetScreen(output);
+            dockWindow.resolveDock(screen).toggleLauncherAt(screen);
         }
 
         function showOn(output: string, mode: string): void {
             if (!["clipboard", "commands", "wallpaper", "live", "theme", "emoji"].includes(mode)) return;
-            const screen = Quickshell.screens.find(s => s.name === output) || Monitors.focusedScreen;
-            const sameScreen = !screen || dockWindow.screen === screen;
-            if (mode === "clipboard" && dockWindow.menuOpen && dockWindow.mode === mode && sameScreen) {
-                dockWindow.menuOpen = false;
-                return;
-            }
-            dockWindow.launcherScreen = screen;
-            dockWindow.setSearchText(dockWindow.prefixFor(mode), mode === "live");
-            dockWindow.menuOpen = true;
+            const screen = dockWindow.targetScreen(output);
+            dockWindow.resolveDock(screen).showLauncherMode(screen, mode);
         }
 
         function placement(): string {
+            const current = dockWindow.openDock();
             return JSON.stringify({
-                "open": dockWindow.menuOpen,
-                "mode": dockWindow.menuOpen ? dockWindow.mode : "",
-                "screen": dockWindow.screen ? dockWindow.screen.name : ""
+                "open": current.menuOpen,
+                "mode": current.menuOpen ? current.mode : "",
+                "screen": current.screen ? current.screen.name : ""
             });
         }
 
         function toggle(): void {
-            if (!dockWindow.menuOpen)
-                dockWindow.setSearchText("");
-
-            dockWindow.aimLauncher();
-            dockWindow.menuOpen = !dockWindow.menuOpen;
+            const current = dockWindow.openDock();
+            if (current.menuOpen) {
+                current.menuOpen = false;
+            } else {
+                dockWindow.resolveDock(Monitors.focusedScreen).openLauncher("");
+            }
         }
 
         function open(): void {
-            dockWindow.openLauncher("");
+            dockWindow.resolveDock(Monitors.focusedScreen).openLauncher("");
         }
 
         function close(): void {
-            dockWindow.menuOpen = false;
+            dockWindow.openDock().menuOpen = false;
         }
 
         // the hidden-applications list, by desktop file id, for scripting the
@@ -2604,7 +2664,7 @@ PanelWindow {
 
         // qs ipc call launcher power: the full-screen session screen
         function power(): void {
-            dockWindow.menuOpen = false;
+            dockWindow.openDock().menuOpen = false;
             dockWindow.openSession();
         }
 
@@ -2618,7 +2678,7 @@ PanelWindow {
         }
 
         function blur(): void {
-            dockWindow.menuOpen = false;
+            dockWindow.openDock().menuOpen = false;
             Prefs.settingsRequested("glass");
         }
 
@@ -2631,23 +2691,23 @@ PanelWindow {
         }
 
         function search(q: string): void {
-            dockWindow.setSearchText(q);
-            dockWindow.aimLauncher();
-            dockWindow.menuOpen = true;
+            const current = dockWindow.openDock();
+            const target = current.menuOpen ? current : dockWindow.resolveDock(Monitors.focusedScreen);
+            target.openLauncher(q);
         }
 
     }
 
+    function armLauncherGrab() {
+        grabArm.armed = false;
+        if (dockWindow.menuInDock && dockWindow.visible) grabArm.restart();
+        else grabArm.stop();
+    }
+
     HyprlandFocusGrab {
-        id: launcherGrab
-
         windows: [dockWindow].concat(Edit.active ? Edit.windows : [])
-        active: dockWindow.menuInDock && grabArm.armed
-        onCleared: {
-            if (grabArm.armed)
-                dockWindow.menuOpen = false;
-
-        }
+        active: dockWindow.menuInDock && dockWindow.visible && grabArm.armed
+        onCleared: if (grabArm.armed) dockWindow.menuOpen = false
     }
 
     Timer {
@@ -2655,14 +2715,8 @@ PanelWindow {
 
         property bool armed: false
 
-        interval: 250
-        running: dockWindow.menuInDock
-        onTriggered: grabArm.armed = true
-        onRunningChanged: {
-            if (!grabArm.running)
-                grabArm.armed = false;
-
-        }
+        interval: 120
+        onTriggered: armed = true
     }
 
     // where the dock rests, while the pointer that brought it up has it turned
@@ -2770,7 +2824,7 @@ PanelWindow {
     }
 
     ListModel {
-        id: appListModel
+        id: localPinnedModel
     }
 
     ListModel {
@@ -2855,9 +2909,9 @@ PanelWindow {
     FileView {
         id: usageFile
 
-        path: Qt.resolvedUrl("./usage.json")
+        path: dockWindow.primaryDock ? "" : Qt.resolvedUrl("./usage.json")
         blockLoading: true
-        onAdapterUpdated: writeAdapter()
+        onAdapterUpdated: if (!dockWindow.primaryDock) writeAdapter()
 
         adapter: JsonAdapter {
             id: usageAdapter
@@ -2870,9 +2924,9 @@ PanelWindow {
     FileView {
         id: wallpaperStateFile
 
-        path: Qt.resolvedUrl("./wallpaper.json")
+        path: dockWindow.primaryDock ? "" : Qt.resolvedUrl("./wallpaper.json")
         blockLoading: true
-        onAdapterUpdated: writeAdapter()
+        onAdapterUpdated: if (!dockWindow.primaryDock) writeAdapter()
 
         adapter: JsonAdapter {
             id: wallpaperState
@@ -2885,11 +2939,15 @@ PanelWindow {
     FileView {
         id: pinnedFile
 
-        path: Qt.resolvedUrl("./pinned.json")
+        path: dockWindow.primaryDock ? "" : Qt.resolvedUrl("./pinned.json")
         blockLoading: true
-        watchChanges: true
+        watchChanges: !dockWindow.primaryDock
         onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
+        onLoaded: {
+            dockWindow.loadAppsFromDisk();
+            dockWindow.syncRunningApps();
+        }
+        onAdapterUpdated: if (!dockWindow.primaryDock) writeAdapter()
 
         adapter: JsonAdapter {
             id: pinnedAdapter
@@ -2987,7 +3045,7 @@ PanelWindow {
 
     Timer {
         interval: 20000
-        running: true
+        running: !dockWindow.primaryDock
         repeat: true
         onTriggered: appScanner.running = true
     }
@@ -3177,7 +3235,7 @@ PanelWindow {
                     thumbRetry.tries = 0;
                 }
                 if (wallpapersModel.count === 0 && liveModel.count === 0) {
-                    if (wallpaperScanner.applyFallbackIfEmpty && dockWindow.appliedWallpaper !== dockWindow.fallbackWallpaper)
+                    if (!dockWindow.primaryDock && wallpaperScanner.applyFallbackIfEmpty && dockWindow.appliedWallpaper !== dockWindow.fallbackWallpaper)
                         dockWindow.applyWallpaper(dockWindow.fallbackWallpaper);
 
                     return;
@@ -3238,7 +3296,7 @@ PanelWindow {
 
     Timer {
         interval: 30000
-        running: true
+        running: !dockWindow.primaryDock
         repeat: true
         onTriggered: {
             if (dockWindow.pickerMode)
@@ -3844,9 +3902,10 @@ PanelWindow {
 
     Connections {
         function onLauncherRequested() {
-            dockWindow.openLauncher("");
+            dockWindow.resolveDock(Monitors.focusedScreen).openLauncher("");
         }
 
+        enabled: !dockWindow.primaryDock
         target: Edit
     }
 

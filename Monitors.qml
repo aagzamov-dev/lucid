@@ -765,6 +765,7 @@ Singleton {
     // with a bar on every display, only one of them turns into notification
     // popups: the shell's own display, or the one being worked on
     readonly property var popupScreen: root.shellPlacement || root.focusedScreen || root.mainScreen
+    readonly property bool dockEverywhere: Prefs.monitorDockScreen === "*"
     readonly property var dockPlacement: root.placementFor(Prefs.monitorDockScreen) || root.shellPlacement
 
     // unplugging a display tears down the surfaces that were on it for good:
@@ -901,7 +902,7 @@ Singleton {
             if (root.barEverywhere || root.keyOf(root.barPlacement) === k)
                 on.push("bar");
 
-            if (root.keyOf(root.dockPlacement) === k)
+            if (root.dockEverywhere || root.keyOf(root.dockPlacement) === k)
                 on.push("dock");
 
             return "  " + o.name + "  " + o.width + "x" + o.height + (o.description !== "" ? "  " + o.description : "") + (on.length > 0 ? "  <- " + on.join(", ") : "");

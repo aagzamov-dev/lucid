@@ -20,6 +20,8 @@
     { "id": "switcher", "keys": "CTRL + ALT + Tab", "desc": "Window switcher, every workspace", "category": "Windows", "type": "exec", "cmd": "qs ipc call switcher next" },
     { "id": "switcher-back", "keys": "CTRL + ALT + SHIFT + Tab", "desc": "Window switcher, stepping back", "category": "Windows", "type": "exec", "cmd": "qs ipc call switcher prev" },
     { "id": "close", "keys": "SUPER + Q", "desc": "Close window", "category": "Windows", "type": "lua", "lua": "hl.dsp.window.close()" },
+    { "id": "minimize-window", "keys": "SUPER + minus", "desc": "Minimize the focused window", "category": "Windows", "type": "lua", "lua": "function() require(\"modules.minimized\").hide() end" },
+    { "id": "minimized-windows", "keys": "SUPER + SHIFT + minus", "desc": "Show minimized windows", "category": "Windows", "type": "exec", "cmd": "qs ipc call minimized toggle" },
     { "id": "exit", "keys": "SUPER + M", "desc": "Exit Hyprland", "category": "Windows", "type": "exec", "cmd": "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'" },
     { "id": "files", "keys": "SUPER + E", "desc": "File manager", "category": "Apps", "type": "exec", "cmd": "$HOME/.config/quickshell/lucidlumen/lumen" },
     { "id": "float", "keys": "SUPER + SHIFT + V", "desc": "Toggle floating", "category": "Windows", "type": "lua", "lua": "function() hl.dispatch(hl.dsp.window.float({ action = \"toggle\" })) local w = hl.get_active_window() if w and w.floating then hl.dispatch(hl.dsp.window.resize({ x = 1366, y = 768 })) hl.dispatch(hl.dsp.window.center()) end end" },
