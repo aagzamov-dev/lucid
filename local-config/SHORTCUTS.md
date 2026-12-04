@@ -1,6 +1,6 @@
 # Lucid shortcuts
 
-All 92 active desktop bindings on this machine. **Super + /** opens the live shortcut sheet.
+Press **Super + /** to open the live shortcut sheet.
 
 ## Screenshots
 
@@ -26,16 +26,17 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `SUPER + T` | Theme picker |
 | `SUPER + V` | Clipboard history |
 | `SUPER + A` | Control center |
+| `SUPER + N` | Notifications |
 | `SUPER + S` | Lucid Settings |
 | `SUPER + I` | Lucid Settings |
 | `SUPER + L` | Lock screen |
 | `Super + .` | Emoji picker |
 | `SUPER + K` | On-screen keyboard |
 | `Super + /` | Show keybinds |
-| `SUPER + W` | Mission Control on the monitor under the pointer |
+| `SUPER + Tab` | Mission Control on the monitor under the pointer |
 | `Tap left Super` | Mission Control on the monitor under the pointer |
 | `SUPER + Escape` | Session screen: lock, sleep, log out, restart, shut down |
-| `SUPER + R` | Reload Hyprland and the shell |
+| `SUPER + SHIFT + R` | Reload Hyprland and the shell |
 
 ## Apps
 
@@ -52,8 +53,8 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `CTRL + ALT + Tab` | Window switcher, every workspace |
 | `CTRL + ALT + SHIFT + Tab` | Window switcher, stepping back |
 | `SUPER + SHIFT + Q` | Close window |
-| `SUPER + M` | Exit Hyprland |
-| `SUPER + SHIFT + V` | Toggle floating |
+| `SUPER + SHIFT + L` | Exit Hyprland |
+| `SUPER + W` | Toggle floating |
 | `SUPER + ALT + Space` | Toggle automatic tiling on this desktop |
 | `SUPER + F` | Toggle fullscreen |
 | `SUPER + J` | Toggle split direction |
@@ -92,7 +93,7 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `SUPER + ALT + S` | Stash the focused window, or bring it back |
 | `SUPER + SHIFT + M` | Music workspace |
 | `CTRL + SUPER + SHIFT + D` | Comms workspace |
-| `SUPER + SHIFT + R` | To-do workspace |
+| `CTRL + SUPER + R` | To-do workspace |
 | `CTRL + SHIFT + Escape` | System monitor workspace |
 | `Super + scroll down` | Next workspace on this display (scroll) |
 | `Super + scroll up` | Previous workspace on this display (scroll) |
@@ -111,9 +112,7 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `F4` | Mute microphone |
 | `F5` | Brightness down |
 | `F6` | Brightness up |
-| `F8` | Toggle all radios |
 | `F9` | Terminal |
-| `F10` | Lock screen |
 | `F12` | Calculator |
 
 ## Media keys

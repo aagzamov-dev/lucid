@@ -71,6 +71,6 @@ Each monitor starts with four desktops. Click **+** to add one and **×** to rem
 
 - **Alt + Tab** focuses the other monitor and selects the first visible window by position. If the monitor is empty, focus still moves there.
 - Press Alt + the backtick key to cycle the visible windows on the focused monitor from left to right, then top to bottom for windows at the same horizontal position. If its sole window already has focus, the shortcut leaves focus there.
-- Hold **Super** and drag with the left mouse button to move or rearrange a window. Toggle floating with **Super + Shift + V** first when you want to place it freely.
+- Hold **Super** and drag with the left mouse button to move or rearrange a window. Toggle floating with **Super + W** first when you want to place it freely.
 - Hold **Super** and drag with the right mouse button to resize. Use **Super + Shift + 1–0** to move a window to another workspace on its display.
 - **Super + Alt + S** stashes the focused window in Lucid’s scratchpad. **Ctrl + Super + S** opens the scratchpad to reach the hidden window. This provides a way to hide a window in the current Hyprland layout.

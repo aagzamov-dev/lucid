@@ -169,8 +169,8 @@ local EMERGENCY = {
     { id = "close", keys = "SUPER + C", type = "lua", lua = "hl.dsp.window.close()" },
     { id = "settings", keys = "SUPER + S", type = "exec", cmd = "qs ipc call settings keybinds" },
     { id = "launcher", keys = "SUPER + Super_L", type = "exec", cmd = "qs ipc call launcher toggle", opts = { release = true } },
-    { id = "reload", keys = "SUPER + R", type = "exec", cmd = "hyprctl reload" },
-    { id = "exit", keys = "SUPER + M", type = "lua", lua = "hl.dsp.exit()" },
+    { id = "reload", keys = "SUPER + SHIFT + R", type = "exec", cmd = "hyprctl reload" },
+    { id = "exit", keys = "SUPER + SHIFT + L", type = "lua", lua = "hl.dsp.exit()" },
     { id = "ws-focus", keys = "SUPER + {key}", each = "workspace", type = "lua", lua = "hl.dsp.focus({ workspace = {n} })" },
     { id = "ws-move", keys = "SUPER + SHIFT + {key}", each = "workspace", type = "lua", lua = "hl.dsp.window.move({ workspace = {n} })" },
 }
