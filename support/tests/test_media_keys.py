@@ -64,8 +64,9 @@ class MediaKeys(unittest.TestCase):
         with open(shipped_path, encoding="utf-8") as f:
             data = json.load(f)
 
+        # Recreate the legacy collision even if the shipped shortcuts change.
         for bind in data["binds"]:
-            if bind.get("id") == "snap-region":
+            if bind.get("id") in ("snap-region", "scratchpad"):
                 bind["keys"] = "SUPER + SHIFT + S"
         migration = installer.split("# Region capture used", 1)[1].split("<<'PY'\n", 1)[1].split("\nPY", 1)[0]
         with tempfile.NamedTemporaryFile("w+", suffix=".json") as target:
