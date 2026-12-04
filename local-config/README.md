@@ -7,15 +7,17 @@ This profile is for the two displays on this machine. The regular Lucid installe
 | DP-4, main | Right, 2133×0 | 2560×1440 at 180 Hz | 120% | 1–10 |
 | HDMI-A-2 | Left, 0×0 | 2560×1440 at 144 Hz | 120% | 11–20 |
 
-The top bar appears on both screens in notch style at 26 px. The launcher and dock use DP-4. Tiled windows have no gap above them and keep 20 px at the sides and bottom. The specific display selectors and scale overrides live in the preference file. XWayland windows render at native pixel size to keep apps such as Codex sharp on the scaled displays.
+The top bar appears on both screens in notch style at 26 px. The dock rests on DP-4. Mission Control and the bottom menus follow the pointer. Tiled windows have no gap above them and keep 20 px at the sides and bottom. The specific display selectors and scale overrides live in the preference file. XWayland windows render at native pixel size to keep apps such as Codex sharp on the scaled displays.
 
 ## Current top bar
 
 | Area | Modules |
 | --- | --- |
-| Left | Workspaces, window title, media, tray |
+| Left | Activity (CPU and RAM), window title, media, tray |
 | Center | Start, apps, clock |
 | Right | Notifications, system, power, privacy |
+
+Click Activity to open the CPU, RAM, Disk, and GPU process tabs. With the panel closed, only total CPU and RAM are sampled every two seconds. The selected details tab samples every 1.5 seconds while the panel is open. Filter the process table by name or PID. GPU process figures depend on readable driver counters; CPU figures are shown per logical core.
 
 ## Edit in the checkout first
 
@@ -41,10 +43,16 @@ For a clean install, use the fork installer. For an existing install, this merge
 )
 ```
 
+## Mission Control
+
+Tap **Super** for Mission Control or press **Super + Space** for the bottom launcher. Both open on the monitor under the pointer. Clipboard history, commands, wallpaper, theme, and the emoji picker open near the bottom of that monitor.
+
+Each monitor starts with four desktops. Click **+** to add one, click **×** on an empty desktop to remove it, or drag the **≡** handle onto another desktop in the same monitor group to reorder them. Existing windows stay on the same desktop when it is reordered. Desktop order is saved in the live Lucid preferences and used by the workspace shortcuts. The profile leaves this saved order in place when applied.
+
 ## Focus, move, or hide windows
 
 - **Alt + Tab** focuses the other monitor and selects the first visible window by position. If the monitor is empty, focus still moves there.
 - Press Alt + the backtick key to cycle the visible windows on the focused monitor from left to right, then top to bottom for windows at the same horizontal position. If its sole window already has focus, the shortcut leaves focus there.
-- Hold **Super** and drag with the left mouse button to move or rearrange a window. Toggle floating with **Super + V** first when you want to place it freely.
+- Hold **Super** and drag with the left mouse button to move or rearrange a window. Toggle floating with **Super + Shift + V** first when you want to place it freely.
 - Hold **Super** and drag with the right mouse button to resize. Use **Super + Shift + 1–0** to move a window to another workspace on its display.
 - **Super + Alt + S** stashes the focused window in Lucid’s scratchpad. **Ctrl + Super + S** opens the scratchpad to reach the hidden window. This provides a way to hide a window in the current Hyprland layout.

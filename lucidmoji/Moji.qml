@@ -11,6 +11,7 @@ PanelWindow {
     readonly property real panelW: Theme.dp(520)
     readonly property real panelH: Theme.dp(600)
     property bool open: false
+    property var requestedScreen: null
     // stays true through the exit animation
     property bool rendered: false
     // how far below its spot the panel sits while hidden
@@ -49,9 +50,9 @@ PanelWindow {
     readonly property var pasteApps: (cfg.pasteApps && cfg.pasteApps.length > 0) ? cfg.pasteApps : mojiWindow.defaultPasteApps
     readonly property string gifDir: cfg.gifDir !== "" ? cfg.gifDir : (Quickshell.env("HOME") + "/Pictures/GIFs")
 
-    // -1 means never dragged, i.e. centred
+    // A saved drag wins over the default bottom-centred position.
     readonly property real panelX: st.panelX >= 0 ? Math.max(0, Math.min(width - panelW, st.panelX)) : (width - panelW) / 2
-    readonly property real panelY: st.panelY >= 0 ? Math.max(0, Math.min(height - panelH, st.panelY)) : (height - panelH) / 2
+    readonly property real panelY: st.panelY >= 0 ? Math.max(0, Math.min(height - panelH, st.panelY)) : Math.max(0, height - panelH - Theme.dp(24))
 
     function snapshotRecents() {
         mojiWindow.recentEmojiView = mojiWindow.recentEmoji.slice();
@@ -267,6 +268,13 @@ PanelWindow {
         Quickshell.execDetached(["sh", "-c", "wl-copy --type image/gif < \"$1\"", "sh", path]);
         mojiWindow.lastCopied = path;
         copiedTimer.restart();
+    }
+
+    Binding {
+        target: mojiWindow
+        property: "screen"
+        value: mojiWindow.requestedScreen
+        when: mojiWindow.requestedScreen !== null && Quickshell.screens.includes(mojiWindow.requestedScreen)
     }
 
     color: "transparent"
@@ -570,10 +578,27 @@ PanelWindow {
         target: "moji"
 
         function toggle(): void {
-            if (mojiWindow.open)
+            Quickshell.execDetached(["hyprctl", "eval",
+                "require('modules.desktop_workspaces').open_at_cursor('moji')"]);
+        }
+
+        function toggleOn(output: string): void {
+            const screen = Quickshell.screens.find(s => s.name === output) || Monitors.focusedScreen;
+            if (mojiWindow.open && (!screen || mojiWindow.screen === screen)) {
                 mojiWindow.open = false;
-            else
-                mojiWindow.show("");
+                return;
+            }
+            mojiWindow.requestedScreen = screen;
+            mojiWindow.show("");
+        }
+
+        function placement(): string {
+            return JSON.stringify({
+                "open": mojiWindow.open,
+                "screen": mojiWindow.screen ? mojiWindow.screen.name : "",
+                "y": mojiWindow.panelY,
+                "bottomGap": mojiWindow.height - mojiWindow.panelY - mojiWindow.panelH
+            });
         }
 
         function open(): void {

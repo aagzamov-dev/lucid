@@ -223,30 +223,87 @@ ShellRoot {
 
     }
 
+    function setOverviewOn(output, openOnly) {
+        const target = bars.instances.find(b => b.screen && b.screen.name === output) || root.mainBar();
+        if (!target) return;
+        const opening = openOnly || !target.workspacesModule.expanded;
+        for (const b of bars.instances) {
+            if (b !== target) b.workspacesModule.expanded = false;
+        }
+        if (opening) dock.menuOpen = false;
+        target.workspacesModule.expanded = opening;
+    }
+
     IpcHandler {
         target: "workspaces"
 
-        function toggle(): void {
-            const b = root.mainBar();
-            if (b)
-                b.workspacesModule.expanded = !b.workspacesModule.expanded;
+        function toggleOn(output: string): void {
+            root.setOverviewOn(output, false);
+        }
 
+        function openOn(output: string): void {
+            root.setOverviewOn(output, true);
+        }
+
+        function status(): string {
+            const bar = bars.instances.find(b => b.workspacesModule.expanded);
+            return JSON.stringify({
+                "screen": bar && bar.screen ? bar.screen.name : "",
+                "desktops": bar ? bar.workspacesModule.overviewGroups.map(
+                    g => ({ "screen": Monitors.nameOf(g.key), "ids": g.slots.map(i => i + 1) })) : []
+            });
+        }
+
+        function toggle(): void {
+            Quickshell.execDetached(["hyprctl", "eval", "require('modules.desktop_workspaces').open_at_cursor('workspaces')"]);
         }
 
         function open(): void {
-            const b = root.mainBar();
-            if (b)
-                b.workspacesModule.expanded = true;
-
+            Quickshell.execDetached(["hyprctl", "eval", "require('modules.desktop_workspaces').open_at_cursor('workspaces', true)"]);
         }
 
         function close(): void {
-            const b = root.mainBar();
-            if (b)
-                b.workspacesModule.expanded = false;
+            for (const b of bars.instances) b.workspacesModule.expanded = false;
+        }
+    }
 
+    // One aggregate sampler serves both bars. Process sampling lives in the open panel.
+    property var activityReadings: null
+    Process {
+        command: ["python3", Quickshell.shellDir + "/lucidbar/activity.py", "compact"]
+        running: Prefs.loaded && Prefs.barEnabled && Prefs.showActivity
+
+        stdout: SplitParser {
+            onRead: data => {
+                try { root.activityReadings = JSON.parse(data); }
+                catch (error) { console.warn("Activity meters: " + error); }
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "activity"
+
+        function show(tab: string): void {
+            const b = bars.instances.find(bar => bar.screen === Monitors.focusedScreen) || root.mainBar();
+            if (b) b.activityModule.show(tab);
         }
 
+        function close(): void {
+            for (const b of bars.instances) b.activityModule.expanded = false;
+        }
+
+        function status(): string {
+            const b = bars.instances.find(bar => bar.activityModule.expanded);
+            const panel = b ? b.activityModule.panelItem : null;
+            return JSON.stringify({
+                "meters": root.activityReadings,
+                "open": !!panel,
+                "tab": panel ? panel.tab : "",
+                "ready": !!(panel && panel.report && panel.report.ready),
+                "processes": panel && panel.report ? panel.report.rows.length : 0
+            });
+        }
     }
 
     // the bar switch in Settings, for a keybind: every display's bar goes with it
@@ -315,6 +372,7 @@ ShellRoot {
             readonly property var clockModule: clockMod
             readonly property var mprisModule: mprisMod
             readonly property var workspacesModule: workspacesMod
+            readonly property var activityModule: activityMod
             readonly property var systemModule: systemMod
 
             PaletteFade {
@@ -868,6 +926,7 @@ ShellRoot {
                 "tray": sysTrayMod,
                 "clock": clockMod,
                 "notifications": notifMod,
+                "activity": activityMod,
                 "system": systemMod,
                 "privacy": privacyMod,
                 "power": powerMod,
@@ -877,7 +936,7 @@ ShellRoot {
             })
             // what BarPill looks itself up in, for a right click to its card
             readonly property var moduleById: bar.pillFor
-            readonly property var modules: [workspacesMod, mprisMod, sysTrayMod, clockMod, notifMod, systemMod, privacyMod, powerMod, windowMod, startMod, appsMod, launcherPanel, wsSeat]
+            readonly property var modules: [workspacesMod, mprisMod, sysTrayMod, clockMod, notifMod, activityMod, systemMod, privacyMod, powerMod, windowMod, startMod, appsMod, launcherPanel, wsSeat]
 
             // which modules switched on have left the bar for now, for the Bar
             // page's arrangement
@@ -1553,6 +1612,27 @@ ShellRoot {
 
             }
 
+            Activity {
+                id: activityMod
+
+                hostWindow: bar
+                readings: root.activityReadings
+                x: bar.xOf("activity")
+                editLifted: bar.dragKey === "activity"
+                anchors.top: parent.top
+                anchors.topMargin: bar.rowY + bar.liftOf("activity")
+
+                Behavior on x {
+                    enabled: bar.laidOut && bar.shuffling && bar.dragKey !== "activity"
+
+                    NumberAnimation {
+                        duration: Theme.barDurEnter
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.easeEmphasizedDecel
+                    }
+                }
+            }
+
             System {
                 id: systemMod
 
@@ -1760,6 +1840,10 @@ ShellRoot {
 
                 ModuleRegion {
                     mod: notifMod
+                }
+
+                ModuleRegion {
+                    mod: activityMod
                 }
 
                 ModuleRegion {
@@ -2033,6 +2117,11 @@ ShellRoot {
                 ModuleRegion {
                     blur: true
                     mod: notifMod
+                }
+
+                ModuleRegion {
+                    blur: true
+                    mod: activityMod
                 }
 
                 ModuleRegion {
@@ -2474,9 +2563,9 @@ ShellRoot {
     Connections {
         function onDesktopActionRequested(action) {
             if (action === "wallpaper")
-                dock.openLauncher(">wallpaper");
+                dock.openMenuAtCursor("wallpaper");
             else if (action === "theme")
-                dock.openLauncher(">theme");
+                dock.openMenuAtCursor("theme");
             else if (action === "screenshot")
                 shotOverlay.begin("shot", "");
 

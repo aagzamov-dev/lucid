@@ -260,10 +260,92 @@ Item {
     // made yet or not. shared, they open wherever you are, so it shows the ones
     // that exist and ends each display's block with a tile that opens a new one there
     readonly property bool sharedWorkspaces: !Monitors.workspacesSplit
+    readonly property bool managedDesktops: !root.sharedWorkspaces && Prefs.workspacesByDisplay
+    readonly property var desktopOrder: {
+        try { return JSON.parse(Prefs.desktopOrder) || {}; }
+        catch (error) { return {}; }
+    }
+
+    function availableSlots(key) {
+        return root.slotDisplays.reduce((slots, output, index) => {
+            if (output === key) slots.push(index);
+            return slots;
+        }, []);
+    }
+
+    function listDesktops(key) {
+        const available = root.availableSlots(key);
+        const saved = root.desktopOrder[Monitors.nameOf(key)];
+        const slots = Array.isArray(saved) ? saved.map(id => id - 1).filter(
+            (slot, index, list) => available.includes(slot) && list.indexOf(slot) === index) : available.slice(0, 4);
+        for (const slot of available) {
+            const ws = root.wsAt(slot);
+            if (!slots.includes(slot) && ws && (ws.active || Monitors.windowsOn(ws).length > 0))
+                slots.push(slot);
+        }
+        return slots.length || !available.length ? slots : [available[0]];
+    }
+
+    function saveDesktops(key, slots) {
+        const order = Object.assign({}, root.desktopOrder);
+        const output = Monitors.nameOf(key);
+        const ids = slots.map(slot => slot + 1);
+        order[output] = ids;
+        Prefs.desktopOrder = JSON.stringify(order);
+        Quickshell.execDetached(["hyprctl", "eval", "require('modules.desktop_workspaces').set_order("
+                                + root.luaStr(output) + ",{" + ids.join(",") + "})"]);
+    }
+
+    function addDesktop(key) {
+        const slots = root.listDesktops(key);
+        const free = root.availableSlots(key).find(slot => !slots.includes(slot));
+        if (free === undefined) return -1;
+        root.saveDesktops(key, slots.concat([free]));
+        return free;
+    }
+
+    function canRemoveDesktop(slot) {
+        if (slot < 0 || slot >= root.slotCount) return false;
+        const key = root.slotDisplays[slot];
+        const ws = root.wsAt(slot);
+        return !!key && (!ws || Monitors.windowsOn(ws).length === 0) && root.listDesktops(key).length > 1;
+    }
+
+    function removeDesktop(slot) {
+        if (!root.canRemoveDesktop(slot)) return;
+        const key = root.slotDisplays[slot];
+        const slots = root.listDesktops(key);
+        const replacement = slots[slots.indexOf(slot) + 1] ?? slots[slots.indexOf(slot) - 1];
+        if (replacement === undefined) return;
+        root.saveDesktops(key, slots.filter(i => i !== slot));
+        const ws = root.wsAt(slot);
+        if (ws && ws.active) {
+            const output = root.luaStr(Monitors.nameOf(key));
+            Quickshell.execDetached(["hyprctl", "eval", "require('modules.desktop_workspaces').leave_empty("
+                                    + output + "," + (slot + 1) + "," + (replacement + 1) + ")"]);
+        }
+    }
+
+    function arrangeDesktop(from, to) {
+        if (from === to || from < 0 || to < 0 || to >= root.slotCount) return;
+        const output = root.slotDisplays[from];
+        if (!output || root.slotDisplays[to] !== output) return;
+        const slots = root.listDesktops(output);
+        const oldIndex = slots.indexOf(from);
+        const newIndex = slots.indexOf(to);
+        if (oldIndex < 0 || newIndex < 0) return;
+        slots.splice(oldIndex, 1);
+        slots.splice(newIndex, 0, from);
+        root.saveDesktops(output, slots);
+    }
     // the overview's blocks: one per display, left to right as they stand on the
     // desk, or a single one with no heading. a workspace that belongs nowhere yet
     // opens on the display in use, so it sits with that one
     readonly property var overviewGroups: {
+        if (root.managedDesktops) {
+            return Monitors.workspaceKeys.filter(key => root.availableSlots(key).length > 0).map(
+                key => ({ "key": key, "slots": root.listDesktops(key), "plus": true }));
+        }
         const shown = (i) => {
             return !root.sharedWorkspaces || !!root.wsById[i + 1];
         };
@@ -301,7 +383,7 @@ Item {
         return out;
     }
     // the new-workspace tiles come after every other slot, one per block
-    readonly property int plusCount: root.multiDisplay && root.sharedWorkspaces ? root.overviewGroups.length : 0
+    readonly property int plusCount: root.managedDesktops || (root.multiDisplay && root.sharedWorkspaces) ? root.overviewGroups.length : 0
     readonly property var gridPlan: {
         const groups = root.overviewGroups;
         const sizes = groups.map((g) => {
@@ -801,13 +883,23 @@ Item {
     // moving the window makes the workspace, on whichever display hyprland
     // picks, and then the workspace goes to the one asked for
     function moveWindowToNew(address, monitor) {
-        const n = root.freeWorkspaceId();
+        let n = root.freeWorkspaceId();
+        if (root.managedDesktops) {
+            const slot = root.addDesktop(Monitors.keyForName(monitor));
+            if (slot < 0) return;
+            n = slot + 1;
+        }
         const lua = "hl.dispatch(hl.dsp.window.move({workspace=" + n + ", follow=false, window='address:" + address + "'}))" + (monitor !== "" ? " hl.dispatch(hl.dsp.workspace.move({workspace=" + n + ", monitor=" + root.luaStr(monitor) + "}))" : "");
         Quickshell.execDetached(["hyprctl", "eval", lua]);
     }
 
     function activateSlot(index) {
         if (root.isPlus(index)) {
+            if (root.managedDesktops) {
+                const group = root.gridPlan.groups[index - root.totalSlots];
+                if (group) root.addDesktop(group.key);
+                return;
+            }
             root.openNewWorkspace(root.plusMonitor(index));
         } else if (index >= root.slotCount) {
             const ws = root.wsAt(index);
@@ -2424,7 +2516,14 @@ Item {
                     Keys.onPressed: (event) => {
                         if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
                             const n = event.key - Qt.Key_0;
-                            if (n <= root.slotCount) {
+                            if (root.managedDesktops) {
+                                const screen = root.hostWindow ? root.hostWindow.screen : null;
+                                const group = root.overviewGroups.find(g => Monitors.nameOf(g.key) === (screen ? screen.name : ""));
+                                if (group && n <= group.slots.length) {
+                                    root.activateSlot(group.slots[n - 1]);
+                                    event.accepted = true;
+                                }
+                            } else if (n <= root.slotCount) {
                                 root.focusWorkspace(n);
                                 root.expanded = false;
                                 event.accepted = true;
@@ -2536,6 +2635,16 @@ Item {
                             width: root.tileW
                             height: root.tileH
                             opacity: root.stagger(tile.index, 0)
+
+                            Behavior on x {
+                                enabled: root.expanded && root.managedDesktops
+                                NumberAnimation { duration: Theme.barMs(180); easing.type: Easing.OutCubic }
+                            }
+
+                            Behavior on y {
+                                enabled: root.expanded && root.managedDesktops
+                                NumberAnimation { duration: Theme.barMs(180); easing.type: Easing.OutCubic }
+                            }
 
                             Rectangle {
                                 id: card
@@ -2698,6 +2807,9 @@ Item {
 
                             required property int index
                             readonly property int slot: root.totalSlots + plusTile.index
+                            readonly property var group: root.gridPlan.groups[plusTile.index]
+                            readonly property bool canAdd: !root.managedDesktops || (!!group
+                                && root.availableSlots(group.key).length > group.slots.length)
                             readonly property bool isDropTarget: root.dragging && root.dropSlot === plusTile.slot
                             readonly property bool highlighted: plusHover.hovered || root.selectedIndex === plusTile.slot
 
@@ -2716,7 +2828,7 @@ Item {
                                 color: Theme.withBlur(plusTile.highlighted ? Theme.surfaceHighest : Theme.surfaceHigh)
                                 border.color: plusTile.isDropTarget ? Theme.primary : "transparent"
                                 border.width: plusTile.isDropTarget ? 3 : 0
-                                opacity: plusTile.highlighted || plusTile.isDropTarget ? 1 : 0.55
+                                opacity: !plusTile.canAdd ? 0.22 : (plusTile.highlighted || plusTile.isDropTarget ? 1 : 0.55)
                                 scale: plusClick.pressed ? 0.985 : (plusTile.highlighted ? 1.03 : 1)
 
                                 Icon {
@@ -2796,6 +2908,8 @@ Item {
                                 id: plusClick
 
                                 anchors.fill: parent
+                                enabled: plusTile.canAdd
+                                Accessible.name: I18n.tr("Add desktop")
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.activateSlot(plusTile.slot)
                             }
@@ -3095,6 +3209,86 @@ Item {
 
                         }
 
+                    }
+
+                    // Controls sit above the live window previews so dragging a handle
+                    // can never accidentally move a window between desktops.
+                    Repeater {
+                        model: root.managedDesktops ? root.slotCount : 0
+
+                        Item {
+                            id: desktopControls
+                            required property int index
+                            readonly property string output: root.slotDisplays[index]
+                            readonly property int ordinal: root.listDesktops(output).indexOf(index) + 1
+                            readonly property int buttonSize: Math.max(16, Math.min(24, root.previewH / 3))
+                            visible: root.expanded && !!root.slotPos[index]
+                            x: root.slotPosX(index)
+                            y: root.slotPosY(index)
+                            z: 6
+                            width: root.previewW
+                            height: root.previewH
+
+                            Rectangle {
+                                x: Theme.dp(5)
+                                y: Theme.dp(5)
+                                width: Math.min(desktopControls.width - Theme.dp(12), gripLabel.implicitWidth + Theme.dp(12))
+                                height: desktopControls.buttonSize
+                                radius: height / 2
+                                color: Theme.bgHigh
+
+                                Text {
+                                    id: gripLabel
+                                    anchors.centerIn: parent
+                                    text: "≡  " + desktopControls.ordinal
+                                    color: Theme.text
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.dp(11)
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                    preventStealing: true
+                                    Accessible.name: I18n.tr("Drag to reorder desktop")
+                                    property real downX: 0
+                                    property real downY: 0
+                                    onPressed: mouse => {
+                                        downX = mouse.x;
+                                        downY = mouse.y;
+                                    }
+                                    onReleased: mouse => {
+                                        if (Math.abs(mouse.x - downX) + Math.abs(mouse.y - downY) < 8) return;
+                                        const point = mapToItem(grid, mouse.x, mouse.y);
+                                        root.arrangeDesktop(desktopControls.index, root.slotAt(point.x, point.y));
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                x: parent.width - width - Theme.dp(5)
+                                y: Theme.dp(5)
+                                width: desktopControls.buttonSize
+                                height: width
+                                radius: width / 2
+                                visible: root.canRemoveDesktop(desktopControls.index)
+                                color: Theme.bgHigh
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "×"
+                                    color: Theme.text
+                                    font.pixelSize: Theme.dp(14)
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    Accessible.name: I18n.tr("Remove empty desktop")
+                                    onClicked: root.removeDesktop(desktopControls.index)
+                                }
+                            }
+                        }
                     }
 
                     // sliding, the spotlight: every workspace but the one in use is

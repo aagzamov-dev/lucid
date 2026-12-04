@@ -79,7 +79,7 @@
   "barFullCorner": 40,
   "barLayout": {
     "left": [
-      "workspaces",
+      "activity",
       "window",
       "media",
       "tray"
@@ -95,5 +95,7 @@
       "power",
       "privacy"
     ]
-  }
+  },
+  "showWorkspaces": false,
+  "showActivity": true
 }

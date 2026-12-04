@@ -325,13 +325,25 @@ PanelWindow {
         dockWindow.menuOpen = true;
     }
 
+    function openMenuAtCursor(mode) {
+        if (!["clipboard", "commands", "wallpaper", "live", "theme", "emoji"].includes(mode)) return;
+        Quickshell.execDetached(["hyprctl", "eval",
+            "require('modules.desktop_workspaces').open_at_cursor('launcher', false, '" + mode + "')"]);
+    }
+
     // with the dock off the launcher belongs to no display, so it opens on the
     // one being worked on; with the dock on it grows out of the dock and stays
     // there. shell.qml moves the window, so this runs before menuOpen flips
     property var launcherScreen: null
     // dropped once the dock is back on, or once that display is unplugged:
     // a surface sent to a dead display is never drawn
-    readonly property var launcherPlacement: !Prefs.dockOn && dockWindow.launcherScreen && Quickshell.screens.indexOf(dockWindow.launcherScreen) >= 0 ? dockWindow.launcherScreen : null
+    readonly property var launcherPlacement: dockWindow.launcherScreen && Quickshell.screens.indexOf(dockWindow.launcherScreen) >= 0 ? dockWindow.launcherScreen : null
+
+    Timer {
+        id: restoreLauncherScreen
+        interval: Theme.ms(550)
+        onTriggered: if (!dockWindow.menuOpen) dockWindow.launcherScreen = null
+    }
 
     function aimLauncher() {
         if (dockWindow.menuOpen)
@@ -503,6 +515,8 @@ PanelWindow {
     }
 
     onMenuOpenChanged: {
+        if (dockWindow.menuOpen) restoreLauncherScreen.stop();
+        else restoreLauncherScreen.restart();
         if (dockWindow.menuOpen)
             dockWindow.launcherBuilt = true;
         else
@@ -2506,6 +2520,38 @@ PanelWindow {
     IpcHandler {
         target: "launcher"
 
+        function toggleOn(output: string): void {
+            const screen = Quickshell.screens.find(s => s.name === output);
+            if (dockWindow.menuOpen && (!screen || dockWindow.screen === screen)) {
+                dockWindow.menuOpen = false;
+                return;
+            }
+            dockWindow.setSearchText("");
+            dockWindow.launcherScreen = screen || Monitors.focusedScreen;
+            dockWindow.menuOpen = true;
+        }
+
+        function showOn(output: string, mode: string): void {
+            if (!["clipboard", "commands", "wallpaper", "live", "theme", "emoji"].includes(mode)) return;
+            const screen = Quickshell.screens.find(s => s.name === output) || Monitors.focusedScreen;
+            const sameScreen = !screen || dockWindow.screen === screen;
+            if (mode === "clipboard" && dockWindow.menuOpen && dockWindow.mode === mode && sameScreen) {
+                dockWindow.menuOpen = false;
+                return;
+            }
+            dockWindow.launcherScreen = screen;
+            dockWindow.setSearchText(dockWindow.prefixFor(mode), mode === "live");
+            dockWindow.menuOpen = true;
+        }
+
+        function placement(): string {
+            return JSON.stringify({
+                "open": dockWindow.menuOpen,
+                "mode": dockWindow.menuOpen ? dockWindow.mode : "",
+                "screen": dockWindow.screen ? dockWindow.screen.name : ""
+            });
+        }
+
         function toggle(): void {
             if (!dockWindow.menuOpen)
                 dockWindow.setSearchText("");
@@ -2545,15 +2591,15 @@ PanelWindow {
         }
 
         function wallpaper(): void {
-            dockWindow.openLauncher(">wallpaper");
+            dockWindow.openMenuAtCursor("wallpaper");
         }
 
         function live(): void {
-            dockWindow.openLauncher(">live");
+            dockWindow.openMenuAtCursor("live");
         }
 
         function theme(): void {
-            dockWindow.openLauncher(">theme");
+            dockWindow.openMenuAtCursor("theme");
         }
 
         // qs ipc call launcher power: the full-screen session screen
@@ -2563,15 +2609,12 @@ PanelWindow {
         }
 
         function emoji(): void {
-            dockWindow.openLauncher(":");
+            dockWindow.openMenuAtCursor("emoji");
         }
 
         // a second call closes it, so one key both opens and dismisses it
         function clipboard(): void {
-            if (dockWindow.menuOpen && dockWindow.mode === "clipboard")
-                dockWindow.menuOpen = false;
-            else
-                dockWindow.openLauncher(">clip");
+            dockWindow.openMenuAtCursor("clipboard");
         }
 
         function blur(): void {
@@ -2580,9 +2623,7 @@ PanelWindow {
         }
 
         function command(): void {
-            dockWindow.setSearchText(">");
-            dockWindow.aimLauncher();
-            dockWindow.menuOpen = true;
+            dockWindow.openMenuAtCursor("commands");
         }
 
         function shuffle(): void {

@@ -1,6 +1,6 @@
 # Lucid shortcuts
 
-All 90 active desktop bindings. **Super + /** opens the live shortcut sheet.
+All 91 active desktop bindings on this machine. **Super + /** opens the live shortcut sheet.
 
 ## Screenshots
 
@@ -20,19 +20,19 @@ Inside the screenshot picker, press **A** to choose area mode.
 
 | Shortcut | Action |
 | --- | --- |
-| `SUPER + Space` | App launcher |
+| `SUPER + Space` | Bottom launcher on the monitor under the pointer |
 | `SUPER + P` | Command launcher |
 | `SUPER + B` | Wallpaper picker |
 | `SUPER + T` | Theme picker |
-| `SUPER + SHIFT + V` | Clipboard history |
+| `SUPER + V` | Clipboard history |
 | `SUPER + A` | Control center |
 | `SUPER + S` | Lucid Settings |
 | `SUPER + L` | Lock screen |
 | `Super + .` | Emoji picker |
 | `SUPER + K` | On-screen keyboard |
 | `Super + /` | Show keybinds |
-| `SUPER + W` | Workspace overview |
-| `Tap left Super` | Mission Control (tap Super) |
+| `SUPER + W` | Mission Control on the monitor under the pointer |
+| `Tap left Super` | Mission Control on the monitor under the pointer |
 | `SUPER + Escape` | Session screen: lock, sleep, log out, restart, shut down |
 | `SUPER + R` | Reload Hyprland and the shell |
 
@@ -50,9 +50,10 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `` ALT + ` `` | Focus the next window on this monitor |
 | `CTRL + ALT + Tab` | Window switcher, every workspace |
 | `CTRL + ALT + SHIFT + Tab` | Window switcher, stepping back |
-| `SUPER + Q` | Close window |
+| `SUPER + SHIFT + Q` | Close window |
 | `SUPER + M` | Exit Hyprland |
-| `SUPER + V` | Toggle floating |
+| `SUPER + SHIFT + V` | Toggle floating |
+| `SUPER + ALT + Space` | Toggle automatic tiling on this desktop |
 | `SUPER + F` | Toggle fullscreen |
 | `SUPER + J` | Toggle split direction |
 | `SUPER + left` | Focus left |
@@ -129,8 +130,13 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `XF86AudioPlay` | Play / pause |
 | `XF86AudioPrev` | Previous track |
 
+## Local overrides
+
+The live keybind file uses **Super + Shift + Q** to close a window. The fork’s shipped default for closing is **Super + Q**. The automatic-tiling shortcut uses this machine’s existing `custom.mission-control` module.
+
 ## Additional controls
 
+- Use the **+** tile to add a desktop, **×** to remove an empty one, and the **≡** handle to reorder desktops within one monitor’s group.
 - Swipe horizontally with three or four fingers to switch workspaces. Swipe down or up with three fingers to open or close Mission Control.
 - Tap either Ctrl key to find the pointer when the cursor plugin and pointer finder are enabled.
 - In desktop edit mode, press Ctrl + Z to undo. In the launcher, use Tab or Ctrl + 1–8 to change modes.

@@ -944,6 +944,14 @@ Singleton {
         ]
     },
     {
+        "id": "activity",
+        "icon": "monitoring",
+        "key": "showActivity",
+        "home": "left",
+        "name": I18n.tr("Activity"),
+        "desc": I18n.tr("CPU and RAM meters with on-demand process details")
+    },
+    {
         "id": "system",
         "icon": "tune",
         "key": "showSystem",
@@ -1183,6 +1191,7 @@ Singleton {
     property alias barLayout: s.barLayout
     property alias barJoins: s.barJoins
     property alias barJoinDividers: s.barJoinDividers
+    property alias showActivity: s.showActivity
     property alias showWorkspaces: s.showWorkspaces
     property alias showMedia: s.showMedia
     property alias showTray: s.showTray
@@ -1254,6 +1263,7 @@ Singleton {
     property alias workspacesStyle: s.workspacesStyle
     property alias workspacesShown: s.workspacesShown
     property alias workspacesWheel: s.workspacesWheel
+    property alias desktopOrder: s.desktopOrder
     property alias workspacesLegacy: s.workspacesLegacy
     property alias notificationsStyle: s.notificationsStyle
     property alias trayStyle: s.trayStyle
@@ -1774,7 +1784,8 @@ Singleton {
         "barLayout": "{\"left\":[\"workspaces\",\"window\",\"media\",\"tray\"],\"center\":[\"start\",\"apps\",\"clock\"],\"right\":[\"notifications\",\"system\",\"power\",\"privacy\"]}",
         "barJoins": "[\"clock+notifications\",\"clock+system\",\"start+apps\",\"media+clock\",\"clock+tray\"]",
         "barJoinDividers": true,
-        "showWorkspaces": true,
+        "showActivity": true,
+        "showWorkspaces": false,
         "showMedia": true,
         "showTray": true,
         "showKbLayout": true,
@@ -1819,6 +1830,7 @@ Singleton {
         "workspacesStyle": "dots",
         "workspacesShown": 6,
         "workspacesWheel": true,
+        "desktopOrder": "{}",
         "workspacesLegacy": false,
         "notificationsStyle": "dot",
         "trayStyle": "icons",
@@ -2580,7 +2592,8 @@ Singleton {
             property string barLayout: "{\"left\":[\"workspaces\",\"window\",\"media\",\"tray\"],\"center\":[\"start\",\"apps\",\"clock\"],\"right\":[\"notifications\",\"system\",\"power\",\"privacy\"]}"
             property string barJoins: "[\"clock+notifications\",\"clock+system\",\"start+apps\",\"media+clock\",\"clock+tray\"]"
             property bool barJoinDividers: true
-            property bool showWorkspaces: true
+            property bool showActivity: true
+            property bool showWorkspaces: false
             property bool showMedia: true
             property bool showTray: true
             property bool showKbLayout: true
@@ -2626,6 +2639,7 @@ Singleton {
             property int workspacesShown: 6
             property bool workspacesWheel: true
             // the overview grows out of the module, as it did before it slid down from the top
+            property string desktopOrder: "{}"
             property bool workspacesLegacy: false
             property string notificationsStyle: "dot"
             property string trayStyle: "icons"
