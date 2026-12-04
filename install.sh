@@ -491,7 +491,7 @@ fi
 # one still answering would leave the portal with no file dialogs at all
 if [[ -x "$SHELL_DIR/lucidlumen/lumen" ]]; then
     "$SHELL_DIR/lucidlumen/lumen" --quit-if-idle || true
-    "$SHELL_DIR/lucidlumen/lumen" --default && say "  lumen -> app launcher, opens folders"
+    "$SHELL_DIR/lucidlumen/lumen" --default && say "  lumen -> app launcher, opens folders and reveals files"
     "$SHELL_DIR/lucidlumen/lumen" --portal && say "  lumen -> every app's file dialog"
 fi
 

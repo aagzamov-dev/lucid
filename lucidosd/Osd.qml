@@ -61,21 +61,23 @@ PanelWindow {
     // what the dock reads to step aside. held until the card has faded, or the
     // dock comes back up under a card still easing out
     readonly property bool holdsEdge: osdWindow.notch && (osdWindow.cardShown || card.visible)
-    // shell.qml hands the dock over
+    // resolve the dock at the start of each appearance and keep it through the exit
+    property var dockForScreen: () => null
     property var dockWindow: null
     // taken as the card comes up: switching styles while it is shown would
     // make it jump
     property bool dockStays: false
     // with the dock a notch too, the dock itself turns into the card and this
     // window shows nothing. taken as it comes up, like dockStays
-    property bool dockHosts: false
+    property var hostedDock: null
+    readonly property bool dockHosts: !!osdWindow.hostedDock
     readonly property bool cardShown: osdWindow.cardVisible && !osdWindow.dockHosts
     readonly property int notchFlare: osdWindow.notch ? Theme.dp(Prefs.dockNotchFlare) : 0
     // the card's size for what it shows, which the dock morphs to as well
     readonly property int targetWidth: (osdWindow.isLevelType || osdWindow.isSegmentType) ? Theme.dp(260) : cardFace.toggleWidth
     readonly property int targetHeight: (osdWindow.isLevelType || osdWindow.isSegmentType) ? Theme.dp(50) : Theme.dp(56)
     // the face showing it: the card's own, or the dock's while it stands in
-    readonly property var face: osdWindow.dockHosts && osdWindow.dockWindow && osdWindow.dockWindow.osdFace ? osdWindow.dockWindow.osdFace : cardFace
+    readonly property var face: osdWindow.hostedDock && osdWindow.hostedDock.osdFace ? osdWindow.hostedDock.osdFace : cardFace
 
     // m3 shape, spacing and slider metrics, shared with lucidbar/System.qml
     readonly property int cardPadX: Theme.dp(12)
@@ -170,14 +172,15 @@ PanelWindow {
     // previous value of anything its animation binds to
     function setCardVisible(v) {
         if (v && !osdWindow.cardVisible) {
-            const dock = osdWindow.dockWindow;
-            const here = !!dock && dock.screen === osdWindow.screen;
-            osdWindow.dockHosts = here && Prefs.osdNotch && Prefs.osdDockMorph && dock.canHostOsd;
-            osdWindow.dockStays = here && !osdWindow.dockHosts && (dock.dockBusy || dock.heldByPointer || Edit.active);
+            const screen = osdWindow.placement || Monitors.shellPlacement || osdWindow.screen;
+            const dock = osdWindow.dockForScreen(screen);
+            osdWindow.dockWindow = dock && dock.screen === screen ? dock : null;
+            osdWindow.hostedDock = osdWindow.dockWindow && Prefs.osdNotch && Prefs.osdDockMorph && dock.canHostOsd ? dock : null;
+            osdWindow.dockStays = !!osdWindow.dockWindow && !osdWindow.dockHosts && (dock.dockBusy || dock.heldByPointer || Edit.active);
         }
         // the dock sets up its morph before the card's state changes under it
-        if (osdWindow.dockHosts && osdWindow.dockWindow)
-            osdWindow.dockWindow.stageOsd(v);
+        if (osdWindow.hostedDock)
+            osdWindow.hostedDock.stageOsd(v);
 
         cardFade.duration = v ? Theme.durEnter : Theme.durExit;
         cardFade.easing.bezierCurve = v ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel;
@@ -212,7 +215,7 @@ PanelWindow {
         // the dock lands its own morph
         if (osdWindow.dockHosts) {
             if (!fresh)
-                osdWindow.dockWindow.jiggle(0.05);
+                osdWindow.hostedDock.jiggle(0.05);
 
         } else if (fresh) {
             cardJelly.kickAfter(0.14, Math.round(Theme.durEnter * 0.3));

@@ -144,7 +144,11 @@ Column {
                     case "auth":
                         return I18n.tr("Part of the layout");
                     case "widget":
-                        return insp.info.where === "lock" ? I18n.tr("On the lock screen only") : I18n.tr("On the lock and login screens");
+                        if (insp.info.where === "lock")
+                            return I18n.tr("On the lock screen only");
+                        if (insp.info.where === "login")
+                            return I18n.tr("On the login screen only");
+                        return I18n.tr("On the lock and login screens");
                     }
                     return I18n.tr("Layout");
                 }
@@ -423,7 +427,13 @@ Column {
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
-                            text: option.modelData.blurb + (option.modelData.where === "lock" ? I18n.tr(". Lock screen only.") : "")
+                            text: {
+                                if (option.modelData.where === "lock")
+                                    return option.modelData.blurb + I18n.tr(". Lock screen only.");
+                                if (option.modelData.where === "login")
+                                    return option.modelData.blurb + ". " + I18n.tr("On the login screen only");
+                                return option.modelData.blurb;
+                            }
                             color: Theme.subtextDim
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontLabelMd

@@ -7,7 +7,8 @@
 #   lumen [folder|file|uri ...]   a window for the first, tabs for the rest
 #   lumen --background            start with no window and stay running
 #   lumen --install               write the desktop entry for this copy
-#   lumen --default               that, and make lumen what opens folders
+#   lumen --default               make lumen open folders and reveal files
+#   lumen --file-manager-off      remove lumen's Show in Folder registration
 #   lumen --portal                make lumen every app's open and save dialog
 #   lumen --portal-off            give the dialogs back to gtk's or gnome's
 #   lumen --quit                  stop the running lumen
@@ -19,6 +20,12 @@ here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 entry=$(dirname "$here")/lumen.qml
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 apps=$data/applications
+file_manager_service=$data/dbus-1/services/org.freedesktop.FileManager1.service
+file_manager_backup=$file_manager_service.before-lumen
+file_manager_launcher=${here//\\/\\\\}/lumen
+file_manager_launcher=${file_manager_launcher//\"/\\\"}
+file_manager_exec="Exec=\"$file_manager_launcher\" --background"
+launch_lock=${XDG_RUNTIME_DIR:-/tmp}/lucid-lumen.lock
 portal_conf=${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal/hyprland-portals.conf
 qt_conf=${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf
 # the window's wayland app id, for window rules and the dock. quickshell reads it
@@ -68,6 +75,48 @@ Exec="$here/lumen"
 EOF
     update-desktop-database -q "$apps" 2>/dev/null || true
 }
+
+file_manager_refresh() {
+    busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig &>/dev/null || true
+    qs ipc -p "$entry" call -- lumen refreshFileManager &>/dev/null || true
+}
+
+file_manager_on() (
+    exec 9>"$launch_lock" && flock -w 10 9 || return 1
+    mkdir -p "$(dirname "$file_manager_service")" || return
+    if [[ -e "$file_manager_service" || -L "$file_manager_service" ]] &&
+        ! grep -Fxq -- "$file_manager_exec" "$file_manager_service" &&
+        [[ ! "$file_manager_service" -ef "$file_manager_backup" ]]; then
+        # Save the original before replacing it, and keep it across reinstalls.
+        if ! ln -P -- "$file_manager_service" "$file_manager_backup"; then
+            printf '%s\n' "Could not save the previous file manager registration." >&2
+            return 1
+        fi
+    fi
+    local tmp
+    tmp=$(mktemp "$file_manager_service.XXXXXX") || return
+    trap 'rm -f -- "$tmp"' EXIT
+    cat > "$tmp" <<EOF || return
+[D-BUS Service]
+Name=org.freedesktop.FileManager1
+$file_manager_exec
+EOF
+    mv -Tf -- "$tmp" "$file_manager_service" || return
+    file_manager_refresh
+)
+
+file_manager_off() (
+    exec 9>"$launch_lock" && flock -w 10 9 || return 1
+    if grep -Fxsq -- "$file_manager_exec" "$file_manager_service" ||
+        [[ ! -e "$file_manager_service" && ! -L "$file_manager_service" ]]; then
+        if [[ -e "$file_manager_backup" || -L "$file_manager_backup" ]]; then
+            mv -Tf -- "$file_manager_backup" "$file_manager_service" || return
+        else
+            rm -f -- "$file_manager_service" || return
+        fi
+    fi
+    file_manager_refresh
+)
 
 # ini_pick file section key value: that one key, in that section; the rest of
 # the file is left as it was
@@ -144,8 +193,11 @@ for arg in "$@"; do
         --install) install_entry; exit 0 ;;
         --default)
             install_entry default
-            xdg-mime default lucid.lumen.desktop inode/directory
-            exit 0
+            xdg-mime default lucid.lumen.desktop inode/directory && file_manager_on
+            exit $? ;;
+        --file-manager-off)
+            file_manager_off
+            exit $?
             ;;
         --portal) portal_on; exit 0 ;;
         --portal-off) portal_off; exit 0 ;;
@@ -162,7 +214,7 @@ for arg in "$@"; do
             fi
             exit 0
             ;;
-        --help|-h) sed -n '2,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --help|-h) sed -n '2,17s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *)
             # a relative path means the caller's folder, which lumen never sees
             if [[ $arg != *://* && $arg != /* && $arg != "~"* ]]; then
@@ -179,11 +231,12 @@ if (( ${#paths[@]} > 0 )); then
 fi
 
 # two launches at once must not both start one
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/lucid-lumen.lock"
+exec 9>"$launch_lock"
 flock -w 10 9 || true
 
 if running; then
     if (( background )); then
+        qs ipc -p "$entry" call -- lumen refreshFileManager 9>&- &>/dev/null || true
         exit 0
     fi
     exec qs ipc -p "$entry" call -- lumen open "$list" 9>&- >/dev/null

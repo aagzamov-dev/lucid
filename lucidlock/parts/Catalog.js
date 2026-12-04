@@ -282,7 +282,7 @@ var presets = [
 
 var sizes = [["S", I18n.tr("Small")], ["M", I18n.tr("Medium")], ["L", I18n.tr("Large")], ["XL", I18n.tr("Extra large")]];
 
-// where: both | lock (needs a session, so never on the login screen)
+// where: both | lock (needs a session) | login (only on the greeter)
 var widgets = [
     {
         "id": "clock",
@@ -385,7 +385,7 @@ var widgets = [
         "id": "power",
         "name": I18n.tr("Power"),
         "icon": "power_settings_new",
-        "where": "both",
+        "where": "login",
         "blurb": I18n.tr("Suspend, restart and shut down, each asking first when it would end something"),
         "styles": [["bar", I18n.tr("Bar")], ["round", I18n.tr("Round buttons")]],
         "sized": true,
@@ -393,7 +393,6 @@ var widgets = [
         "options": [
             { "key": "suspend", "name": I18n.tr("Suspend"), "type": "bool", "def": true },
             { "key": "hibernate", "name": I18n.tr("Hibernate"), "type": "bool", "def": true },
-            { "key": "logout", "name": I18n.tr("Log out"), "type": "bool", "def": true, "where": "lock" },
             { "key": "reboot", "name": I18n.tr("Restart"), "type": "bool", "def": true },
             { "key": "shutdown", "name": I18n.tr("Shut down"), "type": "bool", "def": true }
         ]
@@ -661,7 +660,7 @@ function sizeK(size) {
 
 function shownOn(type, greeter) {
     var w = widget(type);
-    return !!w && (!greeter || w.where !== "lock");
+    return !!w && (w.where === "both" || w.where === (greeter ? "login" : "lock"));
 }
 
 // ── edits, for the settings. each returns a new slots object ────────────────

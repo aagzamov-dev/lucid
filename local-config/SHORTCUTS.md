@@ -34,7 +34,7 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `SUPER + K` | On-screen keyboard |
 | `Super + /` | Show keybinds |
 | `SUPER + Tab` | Mission Control on the monitor under the pointer |
-| `Tap left Super` | Mission Control on the monitor under the pointer |
+| `Tap left Super` | Bottom Mission Control preview for the monitor under the pointer. Drag a window to another desktop, or use Left and Right then Enter to switch. |
 | `SUPER + Escape` | Session screen: lock, sleep, log out, restart, shut down |
 | `SUPER + SHIFT + R` | Reload Hyprland and the shell |
 
@@ -89,8 +89,6 @@ Inside the screenshot picker, press **A** to choose area mode.
 | `SUPER + SHIFT + 8` | Move window to workspace 8 on this display |
 | `SUPER + SHIFT + 9` | Move window to workspace 9 on this display |
 | `SUPER + SHIFT + 0` | Move window to workspace 10 on this display |
-| `CTRL + SUPER + S` | Scratchpad, or put away the open special workspace |
-| `SUPER + ALT + S` | Stash the focused window, or bring it back |
 | `SUPER + SHIFT + M` | Music workspace |
 | `CTRL + SUPER + SHIFT + D` | Comms workspace |
 | `CTRL + SUPER + R` | To-do workspace |

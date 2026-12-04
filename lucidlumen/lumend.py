@@ -297,6 +297,7 @@ class View:
         self.vid = vid
         self.path = ""
         self.hidden = False
+        self.reveal_names = set()
         self.gen = 0
         self.cancel = None
         self.monitor = None
@@ -343,6 +344,7 @@ class Lumen:
         self.timers = {}
         self.watch_static()
         self.portal = None
+        self.file_manager = FileManager()
 
     # -- plumbing
 
@@ -406,6 +408,10 @@ class Lumen:
 
     # -- hello
 
+    def op_fileManagerRegistration(self, _req):
+        self.file_manager.refresh()
+        return {}
+
     def op_hello(self, req):
         self.set_theme(req.get("iconTheme", ""))
         self.legacy = req.get("legacy", False) is True
@@ -452,6 +458,7 @@ class Lumen:
         v = self.view(req["view"])
         v.path = req.get("path") or GLib.get_home_dir()
         v.hidden = bool(req.get("hidden"))
+        v.reveal_names = set(req.get("revealNames", []))
         self.start_list(v)
         return None
 
@@ -543,7 +550,8 @@ class Lumen:
             for attr in ("standard::is-hidden", "standard::is-backup"):
                 if not info.has_attribute(attr):
                     info.set_attribute_boolean(attr, False)
-            if not v.hidden and (info.get_is_hidden() or info.get_is_backup() or info.get_name() in hidden):
+            if not v.hidden and info.get_name() not in v.reveal_names and (
+                    info.get_is_hidden() or info.get_is_backup() or info.get_name() in hidden):
                 continue
             items.append(self.item(v.path, info, hidden))
         if items or first:
@@ -1719,6 +1727,82 @@ class Portal:
         p["inv"].return_value(GLib.Variant("(ua{sv})", (0, results)))
 
 
+# ---- opening and revealing files from other apps ------------------------------------
+
+FILE_MANAGER_NAME = "org.freedesktop.FileManager1"
+FILE_MANAGER_PATH = "/org/freedesktop/FileManager1"
+FILE_MANAGER_XML = (
+    '<node><interface name="org.freedesktop.FileManager1">'
+    + "".join(f'<method name="{method}"><arg type="as" direction="in"/>'
+              '<arg type="s" direction="in"/></method>'
+              for method in ("ShowFolders", "ShowItems", "ShowItemProperties"))
+    + '</interface></node>'
+)
+
+
+class FileManager:
+    @staticmethod
+    def enabled():
+        service = os.path.join(GLib.get_user_data_dir(), "dbus-1", "services", FILE_MANAGER_NAME + ".service")
+        launcher = os.path.join(HERE, "lumen").replace("\\", "\\\\").replace('"', '\\"')
+        try:
+            with open(service, encoding="utf-8") as entry:
+                return f'Exec="{launcher}" --background' in entry.read().splitlines()
+        except OSError:
+            return False
+
+    def __init__(self):
+        self.interface = Gio.DBusNodeInfo.new_for_xml(FILE_MANAGER_XML).interfaces[0]
+        self.owner = 0
+        self.connection = None
+        self.registration = 0
+
+    def refresh(self):
+        if self.enabled():
+            if not self.owner:
+                self.owner = Gio.bus_own_name(Gio.BusType.SESSION, FILE_MANAGER_NAME,
+                                              Gio.BusNameOwnerFlags.REPLACE, self.register, None, None)
+        elif self.owner:
+            Gio.bus_unown_name(self.owner)
+            self.owner = 0
+            if self.registration:
+                self.connection.unregister_object(self.registration)
+                self.registration = 0
+                self.connection = None
+
+    def register(self, conn, _name):
+        self.connection = conn
+        self.registration = conn.register_object(FILE_MANAGER_PATH, self.interface, self.call, None, None)
+
+    def call(self, _conn, _sender, _path, _iface, method, params, inv):
+        uris, _startup_id = params.unpack()
+        files = []
+        for uri in dict.fromkeys(uris):
+            try:
+                GLib.Uri.parse(uri, GLib.UriFlags.NONE)
+            except GLib.Error:
+                inv.return_dbus_error("org.freedesktop.DBus.Error.InvalidArgs", "Expected valid URIs")
+                return
+            files.append(Gio.File.new_for_uri(uri))
+
+        folders = {}
+        for item in files:
+            parent = item.get_parent()
+            folder = item if method == "ShowFolders" else parent or item
+            path = folder.get_path() or folder.get_uri()
+            if method == "ShowItemProperties":
+                send({"ev": "fileManager", "path": path, "properties": item.get_uri()})
+            else:
+                names = folders.setdefault(path, [])
+                name = item.get_basename()
+                if method == "ShowItems" and parent is not None and name and name not in names:
+                    names.append(name)
+
+        for path, names in folders.items():
+            send({"ev": "fileManager", "path": path, "names": names})
+        inv.return_value(None)
+
+
 class Login(Gio.MountOperation):
     """what a server asks while it connects, put to the window. gio's own
     handlers answer "not handled" at the next idle, before a person can type
@@ -2013,6 +2097,7 @@ def main():
         lumen.portal = Portal()
     except GLib.Error as e:
         print("lumen: the file chooser portal did not start: %s" % e, file=sys.stderr)
+    lumen.file_manager.refresh()
     loop = GLib.MainLoop()
     buf = [b""]
 

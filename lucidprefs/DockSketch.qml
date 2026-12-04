@@ -350,6 +350,7 @@ Item {
                         inset: sketch.inset
                         radius: sketch.itemRad
                         tile: Prefs.dockIconTiles
+                        nativeIcon: true
                         appId: cell.modelData.appId
                         iconName: cell.modelData.iconName
                         name: cell.modelData.name

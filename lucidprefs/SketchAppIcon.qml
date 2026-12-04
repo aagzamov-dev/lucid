@@ -4,8 +4,7 @@ import Quickshell.Widgets
 import qs
 import qs.lucidicons
 
-// an app's icon in a preview, found the way the dock finds it: lucid's own
-// tile, else the icon theme's, else its initial on a tile
+// an app's icon in a preview, using the same style as the surface it represents
 Item {
     id: icon
 
@@ -18,8 +17,9 @@ Item {
     property real radius: icon.size * 0.3
     // the tile behind a theme icon (Icon tiles)
     property bool tile: false
+    property bool nativeIcon: false
 
-    readonly property string lucidSlot: Prefs.envLegacyIcons ? "" : LucidIcons.slotFor(icon.appId, icon.iconName, icon.name)
+    readonly property string lucidSlot: icon.nativeIcon || Prefs.envLegacyIcons ? "" : LucidIcons.slotFor(icon.appId, icon.iconName, icon.name)
     readonly property string source: icon.lucidSlot !== "" ? "" : (icon.iconName.charAt(0) === "/" ? "file://" + icon.iconName : IconTheme.resolve(icon.iconName))
 
     width: icon.size

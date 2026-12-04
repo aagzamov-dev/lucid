@@ -139,6 +139,9 @@ Scope {
         case "choose":
             app.openChooser(m);
             break;
+        case "fileManager":
+            app.openPaths("", m);
+            break;
         case "chooseClose":
             app.chooserClosed(m.id);
             break;
@@ -831,15 +834,15 @@ Scope {
     }
 
     // folders one a line: a window for the first, tabs in it for the rest
-    function openPaths(text) {
+    function openPaths(text, request) {
         if (!app.stateReady) {
             app.whenReady(function() {
-                app.openPaths(text);
+                app.openPaths(text, request);
             });
             return ;
         }
         idle.stop();
-        var list = (text || "").split("\n").filter(function(s) {
+        var list = request ? [request.path] : (text || "").split("\n").filter(function(s) {
             return s.trim() !== "";
         }).map(app.normalise);
         if (list.length === 0)
@@ -850,7 +853,8 @@ Scope {
             "start": list[0],
             "more": list.slice(1).join("\n"),
             "chooser": "",
-            "carry": ""
+            "carry": "",
+            "fileManager": request ? JSON.stringify(request) : ""
         });
     }
 
@@ -869,7 +873,8 @@ Scope {
             "start": app.normalise(req.folder || app.lastChooserFolder() || app.home),
             "more": "",
             "chooser": JSON.stringify(req),
-            "carry": ""
+            "carry": "",
+            "fileManager": ""
         });
     }
 
@@ -899,7 +904,8 @@ Scope {
             "start": state.path,
             "more": "",
             "chooser": "",
-            "carry": JSON.stringify(state)
+            "carry": JSON.stringify(state),
+            "fileManager": ""
         });
     }
 
@@ -1005,6 +1011,7 @@ Scope {
             required property string more
             required property string chooser
             required property string carry
+            required property string fileManager
 
             app: lumenApp
             winId: wid
@@ -1012,6 +1019,7 @@ Scope {
             morePaths: more
             chooserData: chooser
             carryData: carry
+            fileManagerData: fileManager
         }
 
     }
@@ -1153,6 +1161,10 @@ Scope {
 
         function window(path: string): void {
             app.openWindow(path || app.home);
+        }
+
+        function refreshFileManager(): void {
+            app.call("fileManagerRegistration", {});
         }
 
         function count(): int {

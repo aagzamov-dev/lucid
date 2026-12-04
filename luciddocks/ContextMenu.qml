@@ -44,8 +44,8 @@ Item {
         });
         if (menu.command !== "")
             arr.push({
-            "id": "newWindow",
-            "label": I18n.tr("New Window"),
+            "id": "openHere",
+            "label": I18n.tr("Open here"),
             "glyph": DockIcons.newWindow,
             "danger": false,
             "divider": false

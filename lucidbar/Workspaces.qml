@@ -18,10 +18,19 @@ Item {
     readonly property int cornerRadius: root.slides ? root.slideRadius : (root.popupMode ? Math.min(Theme.radiusLg, Math.round(shell.height / 2)) : (root.expanded ? Theme.radiusLg : Prefs.barPillRadius))
     // the overview drops down from the top unless the legacy one is asked for,
     // which grows out of the module (or flies out of it, in pop-up mode)
-    readonly property bool slides: !Prefs.workspacesLegacy
+    readonly property bool slides: root.quickPreview || !Prefs.workspacesLegacy
     // the overview is a card of its own and the pill stays in the bar
     readonly property bool apart: root.popupMode || root.slides
     property var hostWindow: null
+    property var previewScreen: null
+    readonly property bool quickPreview: !!root.previewScreen
+    readonly property var overviewScreen: root.previewScreen || (root.hostWindow ? root.hostWindow.screen : null)
+    readonly property bool previewScreenAvailable: !root.quickPreview || Quickshell.screens.includes(root.previewScreen)
+    readonly property bool groupHeadings: root.multiDisplay && !root.quickPreview
+    readonly property int overviewSpecialCount: root.quickPreview ? 0 : root.specialCount
+
+    onPreviewScreenAvailableChanged: if (!root.previewScreenAvailable) root.expanded = false
+    onPreviewScreenChanged: root.selectedIndex = -1
     property var dockMod: null
     property bool expanded: false
     property real restX: 0
@@ -208,16 +217,16 @@ Item {
     readonly property int compactWidth: Math.round(root.dotsWidthAnim) + root.horizontalPadding * 2
     property real wheelAccum: 0
     readonly property var refMonitor: {
-        if (root.hostWindow && root.hostWindow.screen) {
-            const m = Hyprland.monitorFor(root.hostWindow.screen);
+        if (root.overviewScreen) {
+            const m = Hyprland.monitorFor(root.overviewScreen);
             if (m)
                 return m;
 
         }
         return Hyprland.focusedMonitor;
     }
-    readonly property real screenW: root.hostWindow && root.hostWindow.screen ? root.hostWindow.screen.width : 1920
-    readonly property real screenH: root.hostWindow && root.hostWindow.screen ? root.hostWindow.screen.height : 1080
+    readonly property real screenW: root.overviewScreen ? root.overviewScreen.width : 1920
+    readonly property real screenH: root.overviewScreen ? root.overviewScreen.height : 1080
     readonly property real tileAspect: {
         const m = root.refMonitor;
         if (!m || !m.width || !m.height)
@@ -234,7 +243,7 @@ Item {
     }
     // sliding, a tile is near a fifth of the screen across, the tiles sit close
     // and each wears its number inside rather than a caption under it
-    readonly property int basePreviewH: root.slides ? Math.round(root.screenW * 0.175 / root.tileAspect) : Theme.dp(130)
+    readonly property int basePreviewH: root.quickPreview ? Theme.dp(122) : root.slides ? Math.round(root.screenW * 0.175 / root.tileAspect) : Theme.dp(130)
     readonly property int baseTileSpacing: root.slides ? Theme.dp(12) : Theme.dp(16)
     readonly property int baseCardPadding: root.slides ? Theme.dp(14) : Theme.dp(22)
     readonly property int baseLabelGap: Theme.dp(6)
@@ -254,6 +263,8 @@ Item {
     readonly property real slideRestY: Prefs.barBottom || !root.hostWindow ? root.slideGap * 2 : root.hostWindow.margins.top + (root.hostWindow.topInset !== undefined ? root.hostWindow.topInset : root.y) + root.compactHeight + root.slideGap
     // the overview's own surface, once the bar has made it
     readonly property var overviewWin: overviewLoader.item
+    readonly property int previewTravel: Theme.dp(14)
+    readonly property int previewBottomGap: Math.max(Theme.dp(12), Prefs.effectiveDockBottomMargin)
     // the wallpaper each tile shows: a live one's still frame is fine here
     property string wallpaper: ""
     // per display, every workspace has a home, so the overview shows them all,
@@ -319,6 +330,7 @@ Item {
         if (replacement === undefined) return;
         root.saveDesktops(key, slots.filter(i => i !== slot));
         const ws = root.wsAt(slot);
+        if (root.selectedIndex === slot || (ws && ws.active)) root.selectedIndex = replacement;
         if (ws && ws.active) {
             const output = root.luaStr(Monitors.nameOf(key));
             Quickshell.execDetached(["hyprctl", "eval", "require('modules.desktop_workspaces').leave_empty("
@@ -330,6 +342,10 @@ Item {
     // desk, or a single one with no heading. a workspace that belongs nowhere yet
     // opens on the display in use, so it sits with that one
     readonly property var overviewGroups: {
+        if (root.quickPreview) {
+            const key = Monitors.keyOf(root.previewScreen);
+            return [{ "key": key, "slots": root.desktopsOn(root.previewScreen), "plus": root.managedDesktops }];
+        }
         if (root.managedDesktops) {
             return Monitors.workspaceKeys.filter(key => root.availableSlots(key).length > 0).map(
                 key => ({ "key": key, "slots": root.listDesktops(key), "plus": true }));
@@ -371,7 +387,8 @@ Item {
         return out;
     }
     // the new-workspace tiles come after every other slot, one per block
-    readonly property int plusCount: root.managedDesktops || (root.multiDisplay && root.sharedWorkspaces) ? root.overviewGroups.length : 0
+    readonly property int plusCount: root.managedDesktops || (!root.quickPreview && root.multiDisplay && root.sharedWorkspaces)
+        ? root.overviewGroups.length : 0
     readonly property var gridPlan: {
         const groups = root.overviewGroups;
         const sizes = groups.map((g) => {
@@ -381,7 +398,7 @@ Item {
         const availW = root.screenW * (root.slides ? 0.94 : 0.86) - root.baseCardPadding * 2;
         const availH = root.screenH * (root.slides ? 0.62 : 0.78) - root.baseCardPadding * 2;
         const labelBlock = root.baseLabelGap + root.baseLabelHeight;
-        const head = root.multiDisplay ? labelBlock : 0;
+        const head = root.groupHeadings ? labelBlock : 0;
         // the room a tile's caption takes under each row
         const capBlock = root.captioned ? labelBlock : 0;
         const basePreviewW = root.basePreviewH * root.tileAspect;
@@ -419,7 +436,9 @@ Item {
             const gh = head + rows * (previewW / root.tileAspect + capBlock) + (rows - 1) * root.baseTileSpacing;
             const shapePenalty = Math.abs(Math.log(gw / gh / root.tileAspect));
             // a strip under the bar: the biggest tiles, then the fewest rows
-            const score = root.slides ? Math.round(scale * 1000) - rows * 0.01 : scale - shapePenalty * 0.08;
+            const singleRow = root.quickPreview && rows === 1 && previewW >= Theme.dp(100);
+            const score = root.slides ? Math.round(scale * 1000) - rows * 0.01 + (singleRow ? 1000 : 0)
+                                     : scale - shapePenalty * 0.08;
             if (!best || score > best.score)
                 best = {
                 "groups": groups,
@@ -446,8 +465,8 @@ Item {
         };
 
         // columns come from the regular grid alone, so specials only ever add rows below it
-        if (root.specialCount > 0) {
-            const rows = best.rows + Math.ceil(root.specialCount / best.total);
+        if (root.overviewSpecialCount > 0) {
+            const rows = best.rows + Math.ceil(root.overviewSpecialCount / best.total);
             const wLimit = (availW - fixedWidth(best.total)) / best.total;
             const hLimit = (availH - head - (rows - 0.5) * root.baseTileSpacing - labelBlock) / rows - capBlock;
             const previewW = Math.min(wLimit, hLimit * root.tileAspect, basePreviewW);
@@ -467,7 +486,7 @@ Item {
     }
     readonly property int gridColumns: root.gridPlan.total
     readonly property int regularRows: root.gridPlan.rows
-    readonly property int specialRows: Math.ceil(root.specialCount / root.gridColumns)
+    readonly property int specialRows: Math.ceil(root.overviewSpecialCount / root.gridColumns)
     readonly property real gridScale: Math.max(0.5, root.gridPlan.scale)
     readonly property int previewW: Math.round(root.gridPlan.previewW)
     readonly property int previewH: Math.max(Theme.dp(24), Math.round(root.gridPlan.previewW / root.tileAspect))
@@ -478,7 +497,7 @@ Item {
     readonly property int tileSpacing: root.slides ? root.baseTileSpacing : Math.max(Theme.dp(8), Math.round(root.baseTileSpacing * root.gridScale))
     readonly property int cardPadding: root.slides ? root.baseCardPadding : Math.max(Theme.dp(12), Math.round(root.baseCardPadding * Math.min(1, root.gridScale + 0.25)))
     readonly property int groupGap: root.slides ? root.baseGroupGap : Math.max(Theme.dp(16), Math.round(root.baseGroupGap * root.gridScale))
-    readonly property int groupHead: root.multiDisplay ? root.labelHeight + root.labelGap : 0
+    readonly property int groupHead: root.groupHeadings ? root.labelHeight + root.labelGap : 0
     // where each display's block starts, and how wide it runs
     readonly property var groupBoxes: {
         const out = [];
@@ -512,7 +531,7 @@ Item {
                 "y": root.groupHead + Math.floor(p / c) * stepY
             }
         }
-        for (let j = 0; j < root.specialCount; j++) out[root.slotCount + j] = {
+        for (let j = 0; j < root.overviewSpecialCount; j++) out[root.slotCount + j] = {
             "x": j % root.gridColumns * stepX,
             "y": root.specialTop + Math.floor(j / root.gridColumns) * stepY
         }
@@ -549,6 +568,7 @@ Item {
     readonly property real labelFontSize: Math.max(Theme.dp(9), 12 * root.gridScale)
     readonly property real plusFontSize: Math.max(Theme.dp(16), 28 * root.gridScale)
     property int selectedIndex: -1
+    readonly property int keyboardSlot: root.slotPos[root.selectedIndex] ? root.selectedIndex : root.localActiveSlot()
     // the tile under the pointer, which the spotlight lights as well
     property int pointedSlot: -1
     property bool dragging: false
@@ -838,6 +858,11 @@ Item {
     }
 
     // picking a regular workspace from the bar means leaving the special one too
+    function desktopsOn(screen) {
+        const key = Monitors.keyOf(screen);
+        return root.managedDesktops ? root.listDesktops(key) : root.availableSlots(key);
+    }
+
     function focusWorkspace(wsId) {
         root.hideSpecial();
         Hyprland.dispatch("hl.dsp.focus({workspace=" + wsId + "})");
@@ -895,7 +920,14 @@ Item {
                 root.showSpecial(ws.name);
 
         } else if (index >= 0) {
-            root.focusWorkspace(index + 1);
+            const output = root.quickPreview ? root.previewScreen.name
+                : (root.managedDesktops ? Monitors.nameOf(root.slotDisplays[index]) : "");
+            if (output) {
+                Quickshell.execDetached(["hyprctl", "eval", "require('modules.desktop_workspaces').activate_on("
+                                        + root.luaStr(output) + "," + (index + 1) + ")"]);
+            } else {
+                root.focusWorkspace(index + 1);
+            }
         }
         root.expanded = false;
     }
@@ -1084,18 +1116,19 @@ Item {
 
     // only over the tiles the overview has, which in shared mode skips numbers
     function moveSelection(dx, dy) {
-        const order = root.visualOrder;
+        const order = root.quickPreview ? root.visualOrder.filter(slot => slot < root.slotCount) : root.visualOrder;
         const n = order.length;
         if (n === 0)
             return ;
 
         let cur = root.selectedIndex;
         if (order.indexOf(cur) < 0)
-            cur = order.indexOf(root.activeSlot) >= 0 ? root.activeSlot : order[0];
+            cur = order.includes(root.localActiveSlot()) ? root.localActiveSlot() : order[0];
 
         // across the blocks as they are laid out, not by number
         if (dx !== 0) {
-            root.selectedIndex = order[((order.indexOf(cur) + dx) % n + n) % n];
+            const next = order.indexOf(cur) + dx;
+            root.selectedIndex = order[root.quickPreview ? Math.max(0, Math.min(n - 1, next)) : (next + n) % n];
             return ;
         }
         // rows can be ragged, so step to the nearest tile in the next row
@@ -1126,8 +1159,14 @@ Item {
         root.selectedIndex = best;
     }
 
+    function localActiveSlot() {
+        if (!root.quickPreview && root.shownSpecialSlot >= 0) return root.shownSpecialSlot;
+        return root.refMonitor && root.refMonitor.activeWorkspace
+            ? root.refMonitor.activeWorkspace.id - 1 : root.activeSlot;
+    }
+
     function activateSelection() {
-        root.activateSlot(root.selectedIndex >= 0 ? root.selectedIndex : root.activeSlot);
+        root.activateSlot(root.keyboardSlot);
     }
 
     onWindowListChanged: root.syncWindowModel()
@@ -1136,7 +1175,8 @@ Item {
 
     onExpandedChanged: {
         root.revealDuration = Theme.barMs(root.expanded ? 420 : 200);
-        root.slideDuration = root.expanded ? Theme.barDurEnter : Theme.barDurExit;
+        root.slideDuration = root.quickPreview ? (root.expanded ? Theme.barDurShort : Theme.barDurQuick)
+                                              : (root.expanded ? Theme.barDurEnter : Theme.barDurExit);
         root.slideCurve = root.expanded ? Theme.easeEmphasizedDecel : Theme.easeEmphasizedAccel;
         root.compactFadePause = Theme.barMs(root.expanded ? 0 : 200);
         root.selectedIndex = -1;
@@ -1148,7 +1188,7 @@ Item {
             // the tiles leave out the bar's and the dock's strips, which only
             // reach lastIpcObject.reserved on a monitor refresh
             monitorRefresh.restart();
-            keyCatcher.forceActiveFocus();
+            Qt.callLater(() => { if (root.expanded) keyCatcher.forceActiveFocus(); });
         }
     }
     Component.onCompleted: {
@@ -1285,6 +1325,7 @@ Item {
     readonly property Item popupItem: shell
     // sliding: 0 off the top of the screen, 1 hung under the bar
     property real slideT: root.expanded ? 1 : 0
+    onSlideTChanged: if (root.slideT === 0 && !root.expanded) root.previewScreen = null
     property int slideDuration: Theme.barDurEnter
     property var slideCurve: Theme.easeEmphasizedDecel
 
@@ -1383,7 +1424,8 @@ Item {
 
     HyprlandFocusGrab {
         active: root.expanded
-        windows: root.hostWindow ? [root.hostWindow].concat(root.slides && root.overviewWin ? [root.overviewWin] : [], Edit.active ? Edit.windows : []) : []
+        windows: root.quickPreview ? (root.overviewWin ? [root.overviewWin] : [])
+            : (root.hostWindow ? [root.hostWindow].concat(root.slides && root.overviewWin ? [root.overviewWin] : [], Edit.active ? Edit.windows : []) : [])
         onCleared: root.expanded = false
     }
 
@@ -1445,38 +1487,41 @@ Item {
     Loader {
         id: overviewLoader
 
-        active: root.slides && !!root.hostWindow && root.hostWindow.laidOut
+        active: root.slides && !!root.hostWindow && (root.quickPreview || root.hostWindow.laidOut)
 
         sourceComponent: PanelWindow {
             id: overviewWin
 
             // what of the card is on screen, which the mask and the blur follow
             readonly property real cutY: Math.max(0, shell.y)
-            readonly property real cutH: shell.visible ? Math.max(0, shell.height + Math.min(0, shell.y)) : 0
+            readonly property real cutH: shell.visible ? Math.max(0, Math.min(height, shell.y + shell.height) - cutY) : 0
             // cut square along the screen's edge until its own top is in
             readonly property real topR: shell.y < -0.5 ? 0 : root.cornerRadius
             readonly property real botR: root.cornerRadius
 
-            visible: !!root.hostWindow && root.hostWindow.visible
+            visible: root.quickPreview ? root.previewScreenAvailable && (root.expanded || root.slideT > 0)
+                : !!root.hostWindow && root.hostWindow.visible
             color: "transparent"
             // from the screen's own edge, over the bar's zone. no exclusiveZone
             // here: writing it puts the mode back to Normal
             exclusionMode: ExclusionMode.Ignore
-            implicitHeight: Math.ceil(root.slideRestY + root.cardHeight + Theme.dp(4))
-            // over a fullscreen window as the bar is
-            WlrLayershell.layer: root.hostWindow && root.hostWindow.fullscreenHere ? WlrLayer.Overlay : WlrLayer.Top
+            implicitHeight: Math.ceil(root.cardHeight + (root.quickPreview
+                ? root.previewTravel + root.previewBottomGap : root.slideRestY + Theme.dp(4)))
+            WlrLayershell.namespace: "lucid-workspace-overview"
+            WlrLayershell.layer: root.quickPreview || (root.hostWindow && root.hostWindow.fullscreenHere) ? WlrLayer.Overlay : WlrLayer.Top
             WlrLayershell.keyboardFocus: root.expanded ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             BackgroundEffect.blurRegion: Theme.blurAmount > 0 && overviewWin.cutH > 0 ? overviewBlur : null
 
             Binding {
                 target: overviewWin
                 property: "screen"
-                value: root.hostWindow ? root.hostWindow.screen : null
-                when: !!root.hostWindow && !!root.hostWindow.screen
+                value: root.overviewScreen
+                when: !!root.overviewScreen
             }
 
             anchors {
-                top: true
+                top: !root.quickPreview
+                bottom: root.quickPreview
                 left: true
                 right: true
             }
@@ -1485,7 +1530,7 @@ Item {
                 x: Math.floor(shell.x)
                 y: Math.floor(overviewWin.cutY)
                 width: Math.ceil(shell.width)
-                height: Math.ceil(overviewWin.cutH)
+                height: root.quickPreview && !root.expanded ? 0 : Math.ceil(overviewWin.cutH)
             }
 
             // as ModuleRegion draws a blur: the rounded shape a pixel in, so its
@@ -1646,7 +1691,10 @@ Item {
             height: root.slides ? root.cardHeight : (root.popupMode ? (root.expanded ? root.cardHeight : root.compactHeight) : root.height)
             // sliding, the stage is the screen's width from its top edge
             x: root.slides ? Math.round((stage.width - root.cardWidth) / 2) : (root.popupMode && root.expanded ? shell.cardX - root.x : 0)
-            y: root.slides ? root.slideRestY - (1 - root.slideT) * (root.slideRestY + root.cardHeight + Theme.dp(2)) : (root.popupMode && root.expanded ? shell.cardY - root.y : 0)
+            y: root.quickPreview ? root.previewTravel * (2 - root.slideT)
+                : (root.slides ? root.slideRestY - (1 - root.slideT) * (root.slideRestY + root.cardHeight + Theme.dp(2))
+                               : (root.popupMode && root.expanded ? shell.cardY - root.y : 0))
+            opacity: root.quickPreview ? root.slideT : 1
             visible: root.slides ? root.slideT > 0.001 : (!root.popupMode || shell.y > 0.5)
             // on the full bar the strip paints it in its slot (a fill of its own there
             // doubled the tint), so the card's own fill comes in as it leaves the strip
@@ -2485,6 +2533,7 @@ Item {
             Item {
                 id: expandedFace
 
+                enabled: !root.quickPreview || root.expanded
                 anchors.fill: parent
                 visible: root.slides ? root.slideT > 0.001 : root.reveal > 0.001
 
@@ -2504,13 +2553,12 @@ Item {
                     Keys.onPressed: (event) => {
                         if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
                             const n = event.key - Qt.Key_0;
-                            if (root.managedDesktops) {
-                                const screen = root.hostWindow ? root.hostWindow.screen : null;
-                                const group = root.overviewGroups.find(g => Monitors.nameOf(g.key) === (screen ? screen.name : ""));
-                                if (group && n <= group.slots.length) {
+                            if (root.quickPreview || root.managedDesktops) {
+                                const group = root.overviewGroups.find(g => g.key === Monitors.keyOf(root.overviewScreen));
+                                if (group && n <= group.slots.length)
                                     root.activateSlot(group.slots[n - 1]);
-                                    event.accepted = true;
-                                }
+
+                                event.accepted = root.quickPreview || (!!group && n <= group.slots.length);
                             } else if (n <= root.slotCount) {
                                 root.focusWorkspace(n);
                                 root.expanded = false;
@@ -2536,7 +2584,7 @@ Item {
                     Text {
                         y: root.captionY
                         height: root.labelHeight
-                        visible: root.specialCount > 0
+                        visible: root.overviewSpecialCount > 0
                         opacity: root.stagger(root.slotCount, 0)
                         verticalAlignment: Text.AlignVCenter
                         text: root.specialCount > 1 ? I18n.tr("Scratchpads") : I18n.tr("Scratchpad")
@@ -2549,7 +2597,7 @@ Item {
 
                     // each display's number and name over its block
                     Repeater {
-                        model: root.multiDisplay ? root.gridPlan.groups : []
+                        model: root.groupHeadings ? root.gridPlan.groups : []
 
                         Item {
                             id: groupHeading
@@ -2605,7 +2653,7 @@ Item {
                             readonly property bool isActive: tile.isSpecial ? tile.index === root.shownSpecialSlot : (tile.wsObj ? tile.wsObj.active : false)
                             readonly property bool isUrgent: tile.wsObj ? tile.wsObj.urgent : false
                             readonly property bool isDropTarget: root.dragging && root.dropSlot === tile.index
-                            readonly property bool highlighted: tileHover.hovered || root.selectedIndex === tile.index
+                            readonly property bool highlighted: (!root.quickPreview && tileHover.hovered) || root.selectedIndex === tile.index
                             readonly property string label: {
                                 const w = tile.wsObj;
                                 if (tile.isSpecial)
@@ -2733,8 +2781,7 @@ Item {
                                 id: tileHover
 
                                 onHoveredChanged: {
-                                    if (hovered) {
-                                        root.selectedIndex = -1;
+                                    if (hovered && !root.quickPreview) {
                                         root.pointedSlot = tile.index;
                                     } else if (root.pointedSlot === tile.index) {
                                         root.pointedSlot = -1;
@@ -2789,7 +2836,7 @@ Item {
                             readonly property bool canAdd: !root.managedDesktops || (!!group
                                 && root.availableSlots(group.key).length > group.slots.length)
                             readonly property bool isDropTarget: root.dragging && root.dropSlot === plusTile.slot
-                            readonly property bool highlighted: plusHover.hovered || root.selectedIndex === plusTile.slot
+                            readonly property bool highlighted: (!root.quickPreview && plusHover.hovered) || root.selectedIndex === plusTile.slot
 
                             x: root.slotPosX(plusTile.slot)
                             y: root.slotPosY(plusTile.slot)
@@ -2853,12 +2900,6 @@ Item {
 
                             HoverHandler {
                                 id: plusHover
-
-                                onHoveredChanged: {
-                                    if (hovered)
-                                        root.selectedIndex = -1;
-
-                                }
                             }
 
                             Text {
@@ -3007,6 +3048,8 @@ Item {
                                     root.dragging = false;
                                     root.dropSlot = -1;
                                     root.swapTarget = "";
+                                    if (!root.expanded) return;
+
                                     if (targetSlot === thumb.dragOriginSlot) {
                                         if (swapAddress !== "") {
                                             const rowA = root.rowForAddress(thumb.address);

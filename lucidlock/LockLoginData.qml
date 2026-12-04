@@ -86,10 +86,32 @@ QtObject {
 
         return out;
     }
-    // no one is logged in to log out
-    readonly property var powerActions: Lockscreen.powerActions.filter((a) => {
-        return a.id !== "logout";
-    })
+    readonly property var powerActions: [
+        {
+            "id": "suspend",
+            "label": I18n.tr("Suspend"),
+            "glyph": "suspend",
+            "confirm": false
+        },
+        {
+            "id": "hibernate",
+            "label": I18n.tr("Hibernate"),
+            "glyph": "hibernate",
+            "confirm": false
+        },
+        {
+            "id": "reboot",
+            "label": I18n.tr("Restart"),
+            "glyph": "restart",
+            "confirm": true
+        },
+        {
+            "id": "shutdown",
+            "label": I18n.tr("Shut down"),
+            "glyph": "power",
+            "confirm": true
+        }
+    ]
 
     function activateStatus(key) {
     }

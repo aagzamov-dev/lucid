@@ -138,8 +138,26 @@ function M.focus_next_window()
     if target and target ~= active then hl.dispatch(hl.dsp.focus({ window = target })) end
 end
 
+function M.activate_on(output, id)
+    local monitor = hl.get_monitor(output)
+    if not monitor or not monitor.enabled or monitor.is_mirror or math.type(id) ~= "integer" or id < 1 then return false end
+    local workspace = hl.get_workspace(id)
+    if workspace and workspace.monitor and workspace.monitor.name ~= output then return false end
+
+    hl.dispatch(hl.dsp.focus({monitor = output}))
+    local special = monitor.active_special_workspace
+    if special then
+        local name = special.name:gsub("^special:", "")
+        hl.dispatch(hl.dsp.workspace.toggle_special(name))
+    end
+    if not monitor.active_workspace or monitor.active_workspace.id ~= id then
+        monitor:set_workspace(id)
+    end
+    return true
+end
+
 function M.open_at_cursor(surface, open_only, mode)
-    if surface ~= "launcher" and surface ~= "workspaces" and surface ~= "moji" then return end
+    if surface ~= "launcher" and surface ~= "workspaces" and surface ~= "moji" and surface ~= "desktoppicker" then return end
     if mode ~= nil and (surface ~= "launcher" or not ({
         clipboard = true, wallpaper = true, live = true, theme = true, commands = true, emoji = true
     })[mode]) then return end

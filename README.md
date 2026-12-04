@@ -499,7 +499,7 @@ while nothing plays.
 - **Lock screen**: a real session lock checked through PAM, laid out your way:
   six styles to start from (one made for music) and widgets you place in a
   full-screen editor, such as the clock, the weather, battery, network and
-  Bluetooth, what is playing, notifications and the power buttons. It counts your
+  Bluetooth, what is playing and notifications. It counts your
   tries against faillock, warns about Caps Lock, plays a live wallpaper behind
   its blur, and takes a fingerprint (with `fprintd`) as well as the password.
 - **Always-on display**: when the idle settings turn the screen off, it dozes
@@ -512,7 +512,7 @@ while nothing plays.
   screen-off step (it answers `true` when it dozed).
 - **Login screen**: the lock ported to SDDM, painted from the shell's own
   colours, each account with its own wallpaper and palette, live wallpapers
-  included, and fingerprint login if you want it.
+  included, power buttons, and fingerprint login if you want it.
 - **Session screen** (`SUPER`+`Esc`): lock, sleep, log out, restart and shut
   down on expressive shapes; the ones that cost you work ask twice.
 - **Authentication**: Lucid is the session's polkit agent, so every

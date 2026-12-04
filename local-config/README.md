@@ -7,7 +7,7 @@ This profile is for the two displays on this machine. The regular Lucid installe
 | DP-4, main | Right, 2133×0 | 2560×1440 at 180 Hz | 120% | 1–10 |
 | HDMI-A-2 | Left, 0×0 | 2560×1440 at 144 Hz | 120% | 11–20 |
 
-The top bar appears on both screens in notch style at 26 px. The dock rests on DP-4. Mission Control and the bottom menus follow the pointer. Tiled windows have no gap above them and keep 20 px at the sides and bottom. The specific display selectors and scale overrides live in the preference file. XWayland windows render at native pixel size to keep apps such as Codex sharp on the scaled displays.
+The top bar appears on both screens in notch style at 26 px. The dock is available at the bottom of both displays. Mission Control and the bottom menus follow the pointer. Tiled windows have no gap above them and keep 20 px at the sides and bottom. The specific display selectors and scale overrides live in the preference file. XWayland windows render at native pixel size to keep apps such as Codex sharp on the scaled displays.
 
 ## Current top bar
 
@@ -63,14 +63,15 @@ Run `systemd-analyze cat-config systemd/sleep.conf` to check the drop-in and `qs
 
 ## Mission Control
 
-Tap **Super** for Mission Control or press **Super + Space** for the bottom launcher. Both open on the monitor under the pointer. Clipboard history, commands, wallpaper, theme, and the emoji picker open near the bottom of that monitor.
+Press **Super + Tab** for Mission Control or **Super + Space** for the bottom launcher. Both open on the monitor under the pointer. Tap **Super** for a compact Mission Control preview at the bottom of that monitor. Drag a window thumbnail onto another desktop there to move the window. Use **Left** and **Right** to highlight a desktop, **Enter** to switch, or **Esc** or an outside click to close. Clipboard history, commands, wallpaper, theme, and the emoji picker open near the bottom of that monitor.
 
 Each monitor starts with four desktops. Click **+** to add one and **×** to remove an empty one. Mission Control and the previous and next shortcuts use ascending desktop numbers within each monitor. Lucid saves which desktops you’ve added or removed in your live preferences.
 
-## Focus, move, or hide windows
+## Focus and move windows
 
 - **Alt + Tab** focuses the other monitor and selects the first visible window by position. If the monitor is empty, focus still moves there.
 - Press Alt + the backtick key to cycle the visible windows on the focused monitor from left to right, then top to bottom for windows at the same horizontal position. If its sole window already has focus, the shortcut leaves focus there.
 - Hold **Super** and drag with the left mouse button to move or rearrange a window. Toggle floating with **Super + W** first when you want to place it freely.
 - Hold **Super** and drag with the right mouse button to resize. Use **Super + Shift + 1–0** to move a window to another workspace on its display.
-- **Super + Alt + S** stashes the focused window in Lucid’s scratchpad. **Ctrl + Super + S** opens the scratchpad to reach the hidden window. This provides a way to hide a window in the current Hyprland layout.
+
+The built-in Scratchpad is disabled in this profile. Its two shortcuts have been removed from the live keybindings.

@@ -3,7 +3,6 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs
-import qs.lucidicons
 
 Item {
     id: dockItem
@@ -17,7 +16,6 @@ Item {
     property string displayName: ""
     // handed down rather than re-read per item
     property var clients: []
-    property int activeWorkspaceId: -1
     property string focusedAddress: ""
     property real magnifyBoost: 0
     property bool pointerInside: true
@@ -40,9 +38,7 @@ Item {
 
     readonly property var clientStats: {
         var stats = {
-            "matching": null,
             "count": 0,
-            "workspaces": ({}),
             "addresses": [],
             "focused": false
         };
@@ -55,13 +51,7 @@ Item {
             if (!c.class || c.class.toLowerCase() !== want)
                 continue;
 
-            if (!stats.matching)
-                stats.matching = c;
-
             stats.count++;
-            if (c.workspace)
-                stats.workspaces[c.workspace.id] = true;
-
             if (c.address) {
                 stats.addresses.push(c.address);
                 if (c.address === dockItem.focusedAddress)
@@ -70,9 +60,7 @@ Item {
         }
         return stats;
     }
-    readonly property var matchingClient: dockItem.clientStats.matching
     readonly property int windowCount: dockItem.clientStats.count
-    readonly property int distinctWorkspaceCount: Object.keys(dockItem.clientStats.workspaces).length
     readonly property bool active: dockItem.windowCount > 0
     readonly property bool focused: dockItem.clientStats.focused
     readonly property bool urgent: dockItem.appId !== "" && Monitors.windows.some((t) => {
@@ -80,8 +68,6 @@ Item {
     })
 
     readonly property string iconSource: IconTheme.resolve(dockItem.iconName)
-    // the app's tile in lucid's icons, "" for legacy icons or an app it lacks
-    readonly property string lucidSlot: Prefs.envLegacyIcons || dockItem.iconContent !== null ? "" : LucidIcons.slotFor(dockItem.appId, dockItem.iconName, dockItem.displayName)
     // lucid's own apps and the built-in pins are stored in English and shown in the shell's language
     readonly property string shownName: OwnApps.shown(dockItem.appId, dockItem.displayName)
     readonly property string monogram: dockItem.shownName !== "" ? dockItem.shownName.charAt(0).toUpperCase() : "?"
@@ -133,7 +119,7 @@ Item {
             anchors.fill: parent
             radius: Prefs.dockItemRadius
             color: Theme.withBlur(Theme.bgTile)
-            visible: Prefs.dockIconTiles && dockItem.lucidSlot === ""
+            visible: Prefs.dockIconTiles
         }
 
         Rectangle {
@@ -159,22 +145,8 @@ Item {
 
             anchors.fill: parent
             anchors.margins: Prefs.dockIconInset
-            visible: dockItem.iconContent === null && dockItem.iconSource !== "" && dockItem.lucidSlot === ""
+            visible: dockItem.iconContent === null && dockItem.iconSource !== ""
             source: dockItem.iconSource
-        }
-
-        Loader {
-            anchors.centerIn: parent
-            active: dockItem.lucidSlot !== ""
-
-            sourceComponent: TonalIcon {
-                size: Math.round(dockItem.slot - 2 * Prefs.dockIconInset)
-                slot: dockItem.lucidSlot
-                hovered: dockItem.hovered
-                // drawn at the swollen size while it swells, crisp at rest
-                scaleHint: dockItem.hovered || dockItem.magnifyBoost > 0.005 ? 1.06 + Math.max(dockItem.hoverSwell, dockItem.magnifyBoost) : 1
-            }
-
         }
 
         Rectangle {
@@ -184,7 +156,7 @@ Item {
             anchors.margins: Prefs.dockIconInset
             radius: Math.max(0, Prefs.dockItemRadius - Prefs.dockIconInset)
             color: Theme.bgHigh
-            visible: dockItem.iconContent === null && dockItem.iconSource === "" && dockItem.lucidSlot === ""
+            visible: dockItem.iconContent === null && dockItem.iconSource === ""
 
             Text {
                 anchors.centerIn: parent
@@ -402,12 +374,15 @@ Item {
                 dockItem.requestToggle();
                 return;
             }
-            if (dockItem.active && dockItem.matchingClient) {
-                var winWs = dockItem.matchingClient.workspace ? dockItem.matchingClient.workspace.id : -1;
-                if (dockItem.distinctWorkspaceCount >= 2 || dockItem.windowCount >= 2 || winWs !== dockItem.activeWorkspaceId) {
-                    dockItem.requestStackPopup();
-                    return;
-                }
+            if (dockItem.windowCount > 1) {
+                dockItem.requestStackPopup();
+                return;
+            }
+            if (dockItem.windowCount === 1) {
+                const address = dockItem.clientStats.addresses[0];
+                if (address)
+                    Hyprland.dispatch("hl.dsp.focus({window='address:" + address + "'})");
+                return;
             }
             dockItem.launch();
         }

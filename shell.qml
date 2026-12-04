@@ -253,15 +253,57 @@ ShellRoot {
 
     }
 
-    function setOverviewOn(output, openOnly) {
-        const target = bars.instances.find(b => b.screen && b.screen.name === output) || root.mainBar();
-        if (!target) return;
-        const opening = openOnly || !target.workspacesModule.expanded;
-        for (const b of bars.instances) {
-            if (b !== target) b.workspacesModule.expanded = false;
+    readonly property var homeDockScreen: Monitors.dockPlacement || (Monitors.dockEverywhere ? Monitors.mainScreen : null)
+    readonly property var allDocks: [dock].concat(otherDocks.instances)
+
+    function dockForScreen(screen) {
+        return root.allDocks.find(item => item.screen === screen) || dock;
+    }
+
+    function closeLaunchers(except) {
+        for (const item of root.allDocks) {
+            if (item !== except) item.menuOpen = false;
         }
-        if (opening) dock.menuOpen = false;
-        target.workspacesModule.expanded = opening;
+    }
+
+    function launcherOpened(launcher) {
+        root.closeLaunchers(launcher);
+        for (const bar of bars.instances) bar.workspacesModule.expanded = false;
+    }
+
+    IpcHandler {
+        target: "desktoppicker"
+
+        function toggleOn(output: string): void {
+            root.setOverviewOn(output, false, true);
+        }
+
+        function status(): string {
+            const module = bars.instances.map(bar => bar.workspacesModule).find(workspaces => workspaces.expanded && workspaces.quickPreview);
+            return JSON.stringify({
+                "open": !!module,
+                "screen": module && module.previewScreen ? module.previewScreen.name : "",
+                "desktops": module ? module.overviewGroups[0].slots.map(slot => slot + 1) : [],
+                "selected": module ? module.keyboardSlot + 1 : 0
+            });
+        }
+    }
+
+    function setOverviewOn(output, openOnly, quick) {
+        const screen = Quickshell.screens.find(item => item.name === output);
+        const target = bars.instances.find(bar => bar.screen === screen) || root.mainBar();
+        if (!target || (quick && (!screen || !target.workspacesModule.desktopsOn(screen).length))) return;
+        const overview = target.workspacesModule;
+        const previewScreen = quick ? screen : null;
+        const opening = openOnly || !overview.expanded || overview.previewScreen !== previewScreen;
+        for (const bar of bars.instances) {
+            if (bar !== target) bar.workspacesModule.expanded = false;
+        }
+        if (opening) {
+            root.closeLaunchers();
+            overview.previewScreen = previewScreen;
+        }
+        overview.expanded = opening;
     }
 
     IpcHandler {
@@ -276,7 +318,7 @@ ShellRoot {
         }
 
         function status(): string {
-            const bar = bars.instances.find(b => b.workspacesModule.expanded);
+            const bar = bars.instances.find(b => b.workspacesModule.expanded && !b.workspacesModule.quickPreview);
             return JSON.stringify({
                 "screen": bar && bar.screen ? bar.screen.name : "",
                 "desktops": bar ? bar.workspacesModule.overviewGroups.map(
@@ -405,6 +447,7 @@ ShellRoot {
             readonly property var activityModule: activityMod
             readonly property var systemModule: systemMod
             readonly property var notificationModule: notifMod
+            readonly property var localDock: root.dockForScreen(bar.screen)
 
             PaletteFade {
                 active: bar.visible
@@ -479,7 +522,7 @@ ShellRoot {
                         return ;
 
                     if (id === "start") {
-                        dock.openLauncher("");
+                        bar.localDock.openLauncher("");
                     } else if (id === "media") {
                         mod.openPanel("player");
                     } else {
@@ -569,7 +612,8 @@ ShellRoot {
             }
 
             // the launcher standing on this bar, if it is the one that speaks for the shell
-            readonly property var cover: bar.primary ? dock.barCover : null
+            readonly property bool ownsDockChrome: Monitors.dockEverywhere ? bar.localDock.screen === bar.screen : bar.primary
+            readonly property var cover: bar.ownsDockChrome ? bar.localDock.barCover : null
             // whether an island's top runs on under each of the launcher's lower corners
             function underAt(x) {
                 // the full bar's strip runs under every point, between modules too
@@ -597,17 +641,17 @@ ShellRoot {
             }
 
             Binding {
-                target: dock
+                target: bar.localDock
                 property: "barUnderLeft"
                 value: !bar.cover || bar.underAt(bar.cover.l)
-                when: bar.primary
+                when: bar.ownsDockChrome
             }
 
             Binding {
-                target: dock
+                target: bar.localDock
                 property: "barUnderRight"
                 value: !bar.cover || bar.underAt(bar.cover.r)
-                when: bar.primary
+                when: bar.ownsDockChrome
             }
 
             // how far a notch module's edge blend reaches into the top edge on one side:
@@ -1345,7 +1389,7 @@ ShellRoot {
             }
 
             BarFlare {
-                visible: coverStrip.visible && !dock.barUnderLeft
+                visible: coverStrip.visible && !bar.localDock.barUnderLeft
                 opacity: coverStrip.opacity
                 size: Theme.dp(Prefs.barNotchFlare)
                 depth: Math.min(size, Theme.dp(Prefs.barHeight))
@@ -1355,7 +1399,7 @@ ShellRoot {
             }
 
             BarFlare {
-                visible: coverStrip.visible && !dock.barUnderRight
+                visible: coverStrip.visible && !bar.localDock.barUnderRight
                 opacity: coverStrip.opacity
                 mirrored: true
                 size: Theme.dp(Prefs.barNotchFlare)
@@ -1576,7 +1620,7 @@ ShellRoot {
                 id: launcherPanel
 
                 hostWindow: bar
-                dockMod: dock
+                dockMod: bar.localDock
                 x: Math.round((bar.width - width) / 2)
                 anchors.top: parent.top
                 anchors.topMargin: bar.rowY
@@ -1588,7 +1632,7 @@ ShellRoot {
                 popupAlign: bar.alignOf("start")
 
                 hostWindow: bar
-                dockMod: dock
+                dockMod: bar.localDock
                 x: bar.xOf("start")
                 editLifted: bar.dragKey === "start"
                 anchors.top: parent.top
@@ -2000,11 +2044,11 @@ ShellRoot {
                 return m !== workspacesMod && m.expanded === true;
             })
 
-            readonly property bool launcherUp: bar.primary && Prefs.barHoldsBottom && dock.menuInDock
+            readonly property bool launcherUp: (Monitors.dockEverywhere || bar.primary) && Prefs.barHoldsBottom && bar.localDock.menuInDock
 
             onPanelExpandedChanged: {
-                if (bar.panelExpanded && bar.primary && Prefs.barHoldsBottom && dock.menuInDock)
-                    dock.menuOpen = false;
+                if (bar.panelExpanded && bar.launcherUp)
+                    bar.localDock.menuOpen = false;
 
             }
 
@@ -2064,14 +2108,14 @@ ShellRoot {
             readonly property bool hostsLauncher: Prefs.barFull && Prefs.barHoldsBottom && !Prefs.barPopupMode
 
             Binding {
-                target: dock
+                target: bar.localDock
                 property: "barLauncher"
                 value: bar.hostsLauncher ? launcherPanel : null
-                when: bar.primary
+                when: bar.ownsDockChrome
             }
 
             // the launcher's search takes the keyboard here while the bar holds it
-            WlrLayershell.keyboardFocus: dock.launcherHost === launcherPanel ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: bar.localDock.launcherHost === launcherPanel ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
             function adjacent(a, b) {
                 const p = bar.placeMap[a];
@@ -2082,8 +2126,9 @@ ShellRoot {
             // the overview and the dock menu shut each other
             Connections {
                 function onExpandedChanged() {
-                    if (workspacesMod.expanded)
-                        dock.menuOpen = false;
+                    if (workspacesMod.expanded) {
+                        root.closeLaunchers();
+                    }
 
                 }
 
@@ -2092,21 +2137,19 @@ ShellRoot {
 
             Connections {
                 function onMenuOpenChanged() {
-                    if (!dock.menuOpen)
+                    if (!bar.localDock.menuOpen)
                         return ;
 
-                    workspacesMod.expanded = false;
                     // the launcher is a panel of the bar's own now, or stands where they open
-                    if (bar.primary && (dock.launcherHost || Prefs.barHoldsBottom)) {
+                    if ((Monitors.dockEverywhere || bar.primary) && (bar.localDock.launcherHost || Prefs.barHoldsBottom)) {
                         for (const m of bar.modules) {
-                            if (m.expanded === true && m !== dock.launcherHost)
+                            if (m.expanded === true && m !== bar.localDock.launcherHost)
                                 m.expanded = false;
-
                         }
                     }
                 }
 
-                target: dock
+                target: bar.localDock
             }
 
             BackgroundEffect.blurRegion: (Theme.blurAmount > 0 && bar.laidOut) ? barBlurRegion : null
@@ -2264,7 +2307,7 @@ ShellRoot {
 
                 FlareRegion {
                     host: bar
-                    on: coverStrip.visible && coverStrip.opacity > 0.5 && !dock.barUnderLeft
+                    on: coverStrip.visible && coverStrip.opacity > 0.5 && !bar.localDock.barUnderLeft
                     size: Theme.dp(Prefs.barNotchFlare)
                     depth: Math.min(size, Theme.dp(Prefs.barHeight))
                     fx: coverStrip.x - size
@@ -2273,7 +2316,7 @@ ShellRoot {
 
                 FlareRegion {
                     host: bar
-                    on: coverStrip.visible && coverStrip.opacity > 0.5 && !dock.barUnderRight
+                    on: coverStrip.visible && coverStrip.opacity > 0.5 && !bar.localDock.barUnderRight
                     mirrored: true
                     size: Theme.dp(Prefs.barNotchFlare)
                     depth: Math.min(size, Theme.dp(Prefs.barHeight))
@@ -2295,6 +2338,35 @@ ShellRoot {
         id: dock
 
         osd: osdMod
+        fixedOutput: Monitors.dockEverywhere
+        peerNeedsToplevelPolling: otherDocks.instances.some(item => item.needsToplevelPolling)
+        resolveDock: screen => root.dockForScreen(screen)
+        openDock: () => root.allDocks.find(item => item.menuOpen) || dock
+        onMenuOpened: root.launcherOpened(dock)
+
+        Binding {
+            target: dock
+            property: "screen"
+            value: dock.launcherPlacement || root.homeDockScreen
+            when: (dock.launcherPlacement || root.homeDockScreen) !== null
+        }
+    }
+
+    Variants {
+        id: otherDocks
+
+        model: Monitors.dockEverywhere ? Quickshell.screens.filter(screen => screen !== root.homeDockScreen) : []
+
+        Dock {
+            id: extraDock
+
+            required property var modelData
+            screen: modelData
+            fixedOutput: true
+            primaryDock: dock
+            osd: osdMod
+            onMenuOpened: root.launcherOpened(extraDock)
+        }
     }
 
     // edit mode's toolbar and its sheet of options, over everything
@@ -2503,7 +2575,7 @@ ShellRoot {
     Osd {
         id: osdMod
 
-        dockWindow: dock
+        dockForScreen: screen => root.dockForScreen(screen)
     }
 
     PinnedWindows {
@@ -2600,48 +2672,6 @@ ShellRoot {
         }
 
         target: Notifs
-    }
-
-    PanelWindow {
-        id: clickCatcher
-
-        visible: dock.menuInDock && Monitors.surfacesUp
-        color: "transparent"
-        exclusiveZone: 0
-        WlrLayershell.layer: WlrLayer.Top
-
-        anchors {
-            top: true
-            bottom: true
-            left: true
-            right: true
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: dock.menuOpen = false
-        }
-
-    }
-
-    // every surface there is one of, on the display Settings > Displays picks —
-    // the dock can be sent to one of its own (the bar places itself), the rest
-    // follow the shell. gated, because unset must leave the choice to hyprland,
-    // which null would not. emoji and screenshot act on the window you are in,
-    // so they follow the focus, and so does the launcher while the dock is off
-    // (Dock.launcherPlacement)
-    Instantiator {
-        model: [dock, clickCatcher]
-
-        Binding {
-            required property var modelData
-
-            target: modelData
-            property: "screen"
-            value: dock.launcherPlacement || Monitors.dockPlacement
-            when: (dock.launcherPlacement || Monitors.dockPlacement) !== null
-        }
-
     }
 
     Binding {

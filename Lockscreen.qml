@@ -984,57 +984,6 @@ Singleton {
 
     }
 
-    // ── power ──────────────────────────────────────────────────────────────
-    // the same five the dock offers, with the same commands behind them
-    readonly property var powerActions: [
-        {
-            "id": "suspend",
-            "label": I18n.tr("Suspend"),
-            "glyph": "suspend",
-            "confirm": false
-        },
-        {
-            "id": "hibernate",
-            "label": I18n.tr("Hibernate"),
-            "glyph": "hibernate",
-            "confirm": false
-        },
-        {
-            "id": "logout",
-            "label": I18n.tr("Log out"),
-            "glyph": "logout",
-            "confirm": true
-        },
-        {
-            "id": "reboot",
-            "label": I18n.tr("Restart"),
-            "glyph": "restart",
-            "confirm": true
-        },
-        {
-            "id": "shutdown",
-            "label": I18n.tr("Shut down"),
-            "glyph": "power",
-            "confirm": true
-        }
-    ]
-
-    function runPower(id) {
-        var cmds = {
-            // uwsm only stops a session it started, so fall back to hyprland; a lua
-            // config reads a dispatch as lua, where a bare "exit" is no dispatcher
-            "logout": ["sh", "-c", "uwsm stop 2>/dev/null || hyprctl dispatch 'hl.dsp.exit()' || hyprctl dispatch exit"],
-            "suspend": ["systemctl", "suspend"],
-            "shutdown": ["systemctl", "poweroff"],
-            "hibernate": ["systemctl", "hibernate"],
-            "reboot": ["systemctl", "reboot"]
-        };
-        var cmd = cmds[id];
-        if (cmd)
-            Quickshell.execDetached(cmd);
-
-    }
-
     // ── logind ─────────────────────────────────────────────────────────────
     // `loginctl lock-session` is how anything off-shell asks for a lock, and
     // logind answers it by emitting Lock on our own session object. hypridle

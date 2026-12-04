@@ -14,6 +14,7 @@ FloatingWindow {
     required property string winId
     required property string startPath
     property string morePaths: ""
+    property string fileManagerData: ""
     // a tab torn off another window, as exportTab gave it: this window is made for it
     property string carryData: ""
     // the strip's chips by tab, for drags; the one under the open tab, for its pill
@@ -374,7 +375,8 @@ FloatingWindow {
             "rules": win.chooserRules,
             "pinned": o.pinned === true,
             "pinKey": o.pinKey || "",
-            "colour": o.colour || ""
+            "colour": o.colour || "",
+            "revealNames": o.revealNames || []
         });
         var list = win.tabs.slice();
         var at = o.at !== undefined ? o.at : Math.max(win.pinnedCount, Math.min(list.length, win.currentIndex + 1));
@@ -1106,11 +1108,14 @@ FloatingWindow {
             return ;
         }
         var it = sel[0] || null;
-        var uri = it ? it.uri : win.app.uriOf(win.tab.path);
         if (!it && win.tab.isSpecial)
             return ;
 
-        var req = win.app.call("info", {
+        win.showProperties(it ? it.uri : win.app.uriOf(win.tab.path), it);
+    }
+
+    function showProperties(uri, it) {
+        win.app.call("info", {
             "uri": uri
         }, function(r) {
             if (!r.ok) {
@@ -1174,7 +1179,7 @@ FloatingWindow {
                     "slot": it ? it.slot : r.slot,
                     "thumb": it ? it.thumb : "",
                     "icon": it ? it.icon : "",
-                    "kind": it ? it.kind : "dir",
+                    "kind": it ? it.kind : (r.isDir ? "dir" : "file"),
                     "legacy": win.app.legacyIcons
                 }
             });
@@ -1230,8 +1235,8 @@ FloatingWindow {
 
     property int infoReq: -1
 
-    function copyPath() {
-        var sel = win.tab.selectedItems();
+    function copyPath(currentFolder) {
+        var sel = currentFolder ? [] : win.tab.selectedItems();
         var paths = sel.length > 0 ? sel.map(function(it) {
             return it.path || it.uri;
         }) : [win.tab.path];
@@ -1523,6 +1528,10 @@ FloatingWindow {
                 "id": "terminal",
                 "label": I18n.tr("Open in terminal"),
                 "icon": "terminal"
+            } : null, dir && win.canOpenInCode(one.path) ? {
+                "id": "code",
+                "label": I18n.tr("Open in Code"),
+                "icon": "code"
             } : null, dir ? {
                 "id": "bookmark",
                 "label": I18n.tr("Add to bookmarks"),
@@ -1623,6 +1632,9 @@ FloatingWindow {
             win.app.call("terminal", {
                 "path": one.path
             });
+            break;
+        case "code":
+            win.openInCode(one.path);
             break;
         case "bookmark":
             win.app.call("bookmarkAdd", {
@@ -1816,6 +1828,14 @@ FloatingWindow {
             "id": "terminalHere",
             "label": I18n.tr("Open in terminal"),
             "icon": "terminal"
+        } : null, !t.isSpecial && win.canOpenInCode(t.path) ? {
+            "id": "codeHere",
+            "label": I18n.tr("Open in Code"),
+            "icon": "code"
+        } : null, !t.isSpecial ? {
+            "id": "copyPathHere",
+            "label": I18n.tr("Copy folder path"),
+            "icon": "content_copy"
         } : null, !t.isSpecial ? {
             "id": "bookmarkHere",
             "label": I18n.tr("Add to bookmarks"),
@@ -1887,6 +1907,9 @@ FloatingWindow {
             break;
         case "codeHere":
             win.openInCode(t.path);
+            break;
+        case "copyPathHere":
+            win.copyPath(true);
             break;
         case "bookmarkHere":
             win.app.call("bookmarkAdd", {
@@ -2264,28 +2287,35 @@ FloatingWindow {
         }
         // the pinned tabs first, in every window but a dialog; a folder already
         // pinned opens in its pin
+        var request = win.fileManagerData === "" ? null : JSON.parse(win.fileManagerData);
+        var names = request && request.names ? request.names : [];
         var pins = win.choosing ? [] : win.app.prefs.pinnedTabs;
         var mine = -1;
         for (var k = 0; k < pins.length; k++) {
+            var matchesStart = pins[k].path === win.startPath && win.morePaths === "";
             var pt = win.newTab(pins[k].path, true, false, {
                 "pinned": true,
                 "pinKey": pins[k].key,
                 "colour": pins[k].colour,
-                "at": k
+                "at": k,
+                "revealNames": matchesStart ? names : []
             });
-            if (pins[k].path === win.startPath && win.morePaths === "")
+            if (matchesStart)
                 mine = k;
 
         }
         if (mine >= 0)
             win.currentIndex = mine;
         else
-            win.newTab(win.startPath, false, true, {
-            "at": win.pinnedCount
-        });
+            win.newTab(win.startPath, false, !request, {
+                "at": win.pinnedCount,
+                "revealNames": names
+            });
         // the rest behind it, in the order given
         var more = win.morePaths === "" ? [] : win.morePaths.split("\n");
         for (var i = more.length - 1; i >= 0; i--) win.newTab(more[i], true, true)
+        if (request && request.properties)
+            win.showProperties(request.properties, null);
         win.app.focusedWindow = win;
         folderPane.takeFocus();
         Qt.callLater(function() {
@@ -2346,6 +2376,11 @@ FloatingWindow {
             }
 
             t.wantConnect = false;
+            if (t.revealPending && ev.path === t.path && !t.searching && !ev.connect) {
+                var first = t.selectRevealedItems();
+                if (first >= 0 && t === win.tab)
+                    folderPane.show(first);
+            }
             if (t === win.tab && win.pendingSelect !== "") {
                 var i = t.selectByName(win.pendingSelect);
                 if (i >= 0) {

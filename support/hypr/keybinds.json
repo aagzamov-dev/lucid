@@ -13,7 +13,7 @@
     { "id": "moji", "keys": "SUPER + period", "desc": "Emoji picker", "category": "Lucid", "type": "exec", "cmd": "qs ipc call moji toggle" },
     { "id": "keyboard", "keys": "SUPER + K", "desc": "On-screen keyboard", "category": "Lucid", "type": "exec", "cmd": "qs ipc call keyboard toggle" },
     { "id": "keybinds-sheet", "keys": "SUPER + slash", "desc": "Show keybinds", "category": "Lucid", "type": "exec", "cmd": "qs ipc call keybinds toggle" },
-    { "id": "overview-tap", "keys": "SUPER + Super_L", "desc": "Mission Control (tap Super)", "category": "Lucid", "type": "lua", "lua": "function() require(\"modules.desktop_workspaces\").open_at_cursor(\"workspaces\") end", "opts": { "release": true } },
+    { "id": "overview-tap", "keys": "SUPER + Super_L", "desc": "Mission Control preview on one monitor (tap Super)", "category": "Lucid", "type": "lua", "lua": "function() require(\"modules.desktop_workspaces\").open_at_cursor(\"desktoppicker\") end", "opts": { "release": true } },
     { "id": "overview-main", "keys": "SUPER + Tab", "desc": "Mission Control", "category": "Lucid", "type": "lua", "lua": "function() require(\"modules.desktop_workspaces\").open_at_cursor(\"workspaces\") end" },
     { "id": "session", "keys": "SUPER + Escape", "desc": "Session screen: lock, sleep, log out, restart, shut down", "category": "Lucid", "type": "exec", "cmd": "qs ipc call session toggle" },
     { "id": "focus-other-monitor", "keys": "ALT + Tab", "desc": "Focus the other monitor", "category": "Windows", "type": "lua", "lua": "function() require(\"modules.desktop_workspaces\").focus_other_monitor() end" },

@@ -7,7 +7,6 @@ Item {
     property var model: null
     property string dragMode: "none"
     property var clients: []
-    property int activeWorkspaceId: -1
     property string focusedAddress: ""
     property bool ready: false
     property bool pointerInside: true
@@ -31,7 +30,7 @@ Item {
     property bool desktopDrop: false
     property bool sending: false
 
-    signal stackPopupRequested(Item view, string appId, string iconName, string command)
+    signal stackPopupRequested(Item view, string appId, string iconName)
     signal contextMenuRequested(Item view, string appId, string command)
     signal launchRecorded(string name)
     // the model is already mutated in place
@@ -344,11 +343,10 @@ Item {
                 appId: slot.appId
                 displayName: slot.displayName
                 clients: row.clients
-                activeWorkspaceId: row.activeWorkspaceId
                 focusedAddress: row.focusedAddress
                 magnifyBoost: row.boostFor(slot.index)
                 pointerInside: row.pointerInside
-                onRequestStackPopup: row.stackPopupRequested(itemView, slot.appId, slot.iconName, slot.command)
+                onRequestStackPopup: row.stackPopupRequested(itemView, slot.appId, slot.iconName)
                 onRequestContextMenu: row.contextMenuRequested(itemView, slot.appId, slot.command)
                 onLaunched: row.launchRecorded(slot.displayName)
             }

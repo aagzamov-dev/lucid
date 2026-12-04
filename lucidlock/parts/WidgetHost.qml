@@ -16,7 +16,6 @@ Item {
     readonly property var info: Catalog.widget(host.type)
     // the space a drag opens where it would land
     readonly property bool isDrop: host.type === "__drop__"
-    // lock-only widgets never reach the login screen
     readonly property bool allowed: !!host.stage && !host.isDrop && Catalog.shownOn(host.type, host.stage.greeter)
     readonly property var opts: host.stage ? host.stage.optsOf(host.type) : ({})
     readonly property string styleNow: host.opts && host.opts.style ? host.opts.style : ""
@@ -242,7 +241,11 @@ Item {
                     }
 
                     Text {
-                        text: host.stage && host.stage.lock ? host.stage.lock.tr("On the lock screen only") : ""
+                        text: {
+                            if (!host.stage || !host.stage.lock)
+                                return "";
+                            return host.stage.greeter ? host.stage.lock.tr("On the lock screen only") : host.stage.lock.tr("On the login screen only");
+                        }
                         color: host.theme ? host.theme.subtextDim : "white"
                         font.family: host.theme ? host.theme.fontFamily : ""
                         font.pixelSize: Math.round((host.theme ? host.theme.fontLabelSm : 11) * host.g)

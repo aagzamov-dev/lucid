@@ -66,6 +66,8 @@ QtObject {
     property bool wantConnect: false
     // an address typed in: kept with the recent servers once it connects
     property string rememberNext: ""
+    property var revealNames: []
+    property bool revealPending: revealNames.length > 0
     // someone else's folder: shut until gvfs's admin:// opens it with a password
     // (whose it is), and open that way now
     readonly property bool locked: tab.connectUri.indexOf("admin:") === 0
@@ -92,6 +94,8 @@ QtObject {
             return ;
         }
         if (tab.path !== "" && !keepHistory) {
+            tab.revealNames = [];
+            tab.revealPending = false;
             tab.back = tab.back.concat([tab.path]).slice(-60);
             tab.forward = [];
         }
@@ -153,7 +157,8 @@ QtObject {
         tab.app.call("list", {
             "view": tab.vid,
             "path": tab.path,
-            "hidden": tab.app.prefs.hidden
+            "hidden": tab.app.prefs.hidden,
+            "revealNames": tab.revealNames
         });
     }
 
@@ -565,6 +570,22 @@ QtObject {
                 tab.selectOnly(k);
                 return k;
             }
+        }
+        return -1;
+    }
+
+    function selectRevealedItems() {
+        tab.revealPending = false;
+        var names = new Set(tab.revealNames);
+        var indexes = [];
+        for (var i = 0; i < tab.model.count; i++) {
+            if (names.has(tab.model.get(i).name))
+                indexes.push(i);
+        }
+        if (indexes.length > 0) {
+            tab.selectOnly(indexes[0]);
+            tab.selectSet(indexes, false);
+            return indexes[0];
         }
         return -1;
     }

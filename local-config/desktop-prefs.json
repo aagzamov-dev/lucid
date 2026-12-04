@@ -16,7 +16,7 @@
     }
   },
   "monitorShellScreen": "desc:Xiaomi Corporation Mi Monitor",
-  "monitorDockScreen": "desc:Xiaomi Corporation Mi Monitor",
+  "monitorDockScreen": "*",
   "monitorBarScreen": "*",
   "monitorWorkspaces": {
     "mode": "split",
@@ -96,6 +96,7 @@
       "privacy"
     ]
   },
+  "specialScratchpad": false,
   "showWorkspaces": false,
   "showActivity": true
 }

@@ -4,7 +4,8 @@
 
 local suppressMaximizeRule = hl.window_rule({
     name  = "suppress-maximize-events",
-    match = { class = ".*" },
+    -- Telegram manages its own title bar and needs its maximize requests.
+    match = { class = "negative:^(org[.]telegram[.]desktop|TelegramDesktop)$" },
 
     suppress_event = "maximize",
 })
