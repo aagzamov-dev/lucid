@@ -2525,9 +2525,6 @@ ShellRoot {
         dockMod: dock
     }
 
-    MinimizedWindows {
-    }
-
     Connections {
         function onSettingsRequested() {
             settingsMod.show("notifications");
