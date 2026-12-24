@@ -1,0 +1,3 @@
+#!/bin/sh
+# An existing host ControlMaster socket would bypass the new SSH connection.
+exec /usr/bin/ssh -S none "$@"

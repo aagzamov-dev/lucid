@@ -1,0 +1,14 @@
+[Unit]
+Description=Lucid SSD activity and health monitor
+ConditionPathExists=%h/.config/quickshell/lucidbar/ssd_monitor.py
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.config/quickshell/lucidbar/ssd_monitor.py run
+Restart=on-failure
+RestartSec=30
+Nice=10
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Rookery
+Comment=SSH and server management
+Exec=/usr/local/bin/lucid-rookery
+TryExec=/usr/local/bin/lucid-rookery
+Terminal=false
+Categories=Network;

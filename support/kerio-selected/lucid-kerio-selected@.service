@@ -1,0 +1,11 @@
+[Unit]
+Description=Lucid Selected Kerio VPN for %i
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/lucid-kerio-selected serve %i
+RuntimeDirectory=lucid-kerio-selected-%i
+RuntimeDirectoryMode=0755
+KillMode=mixed
+TimeoutStopSec=12s
